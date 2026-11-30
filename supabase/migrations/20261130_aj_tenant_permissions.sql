@@ -248,6 +248,69 @@ on public.aj_purchases for delete to authenticated
 using (public.aj_can_access_tenant(owner_id, 'purchases.register'));
 
 
+
+-- Perfil mínimo que el frontend puede consultar después de autenticarse.
+-- Solo devuelve la membresía del propio usuario; nunca permite listar empleados.
+create or replace function public.aj_get_my_membership()
+returns table (
+  tenant_owner_id uuid,
+  username text,
+  role text,
+  permissions jsonb,
+  is_active boolean
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select m.tenant_owner_id, m.username, m.role, m.permissions, m.is_active
+  from public.aj_user_memberships m
+  where m.user_id = auth.uid()
+    and m.is_active is true
+  order by (m.role = 'master') desc, (m.role = 'admin') desc
+  limit 1;
+$;
+
+revoke all on function public.aj_get_my_membership() from public;
+revoke all on function public.aj_get_my_membership() from anon;
+grant execute on function public.aj_get_my_membership() to authenticated;
+
+-- Permisos que Ámbar puede delegar a empleados. Su rol admin mantiene
+-- administración operativa; la creación de otros administradores queda reservada
+-- al master en la Edge Function.
+update public.aj_user_memberships
+set permissions = '{
+  "dashboard.view": true,
+  "catalog.view": true,
+  "offers.manage": true,
+  "sales.view": true,
+  "sales.create": true,
+  "sales.edit": true,
+  "clients.manage": true,
+  "receivables.view": true,
+  "receivables.manage": true,
+  "inventory.view": true,
+  "products.manage": true,
+  "products.delete": true,
+  "purchases.register": true,
+  "suppliers.manage": true,
+  "expenses.view": true,
+  "expenses.manage": true,
+  "costs.view": true,
+  "reports.financial": true,
+  "cashflow.view": true,
+  "employees.view": true,
+  "payroll.view": true,
+  "payroll.manage": true,
+  "backups.manage": true,
+  "activity.view": true,
+  "settings.manage": true
+}'::jsonb
+where tenant_owner_id = 'bb8a9930-f084-4f17-beaf-960304b82e2a'::uuid
+  and user_id = 'bb8a9930-f084-4f17-beaf-960304b82e2a'::uuid
+  and role = 'admin';
+
 -- Permisos expresamente seleccionados para Jeremy (rol master).
 -- Se conservan ambos UUID y el tenant de Ámbar; no se reasignan registros.
 update public.aj_user_memberships
