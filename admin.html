@@ -1307,6 +1307,14 @@
                           <p class="text-[11px] text-bistre/55">Disponible únicamente para la cuenta autorizada de Jeremy. Después de registrar su Passkey retiraremos este acceso inicial.</p>
                         </div>
                     </div>
+                    <div id="ajPasswordRecoveryPanel" class="hidden rounded-xl border border-gold-500/40 bg-white p-4 space-y-3" role="region" aria-live="polite">
+                      <h4 class="font-bold text-bistre">Crear nueva contraseña</h4>
+                      <p class="text-sm text-bistre/70">Establece una contraseña nueva para tu cuenta de AJ Esencias.</p>
+                      <label class="block text-sm font-semibold">Nueva contraseña<input id="ajRecoveryPassword" type="password" autocomplete="new-password" minlength="10" class="mt-1 w-full rounded-lg border p-3" placeholder="Mínimo 10 caracteres"></label>
+                      <label class="block text-sm font-semibold">Confirmar contraseña<input id="ajRecoveryPasswordConfirm" type="password" autocomplete="new-password" minlength="10" class="mt-1 w-full rounded-lg border p-3" placeholder="Repite la contraseña"></label>
+                      <button id="ajRecoverySaveButton" type="button" onclick="ajSaveRecoveredPassword()" class="w-full px-4 py-3 rounded-lg gold-gradient-bg text-white font-bold">Guardar nueva contraseña</button>
+                      <p id="ajRecoveryStatus" class="text-xs" aria-live="polite"></p>
+                    </div>
                     <div id="cloudAuthActions" class="grid gap-2"><button id="cloudSignInButton" type="button" onclick="ajCloudSignInPasskey()" class="px-5 py-3 rounded-lg gold-gradient-bg text-white text-sm font-bold"><i class="fas fa-face-smile mr-1"></i>Continuar con Face ID</button></div>
                     <p class="text-[11px] text-bistre/55 text-center"><i class="fas fa-shield-halved mr-1"></i>Acceso protegido. Tus datos privados no se muestran al público.</p>
                     <div id="cloudPasskeyActions" class="hidden flex flex-wrap gap-2"><button onclick="ajCloudRegisterPasskey()" class="px-4 py-2 rounded-lg border border-gold-500 text-xs font-bold"><i class="fas fa-fingerprint mr-1"></i>Activar Face ID en este dispositivo</button></div>
@@ -3425,6 +3433,40 @@
             }catch(e){ajCloudSetStatus('Código no verificado: '+(e?.message||'inténtalo de nuevo'),true);}
             finally{button.disabled=false;}
         }
+        let ajPasswordRecoveryMode = false;
+        function ajShowPasswordRecovery() {
+            ajPasswordRecoveryMode = true;
+            document.getElementById('ajPasswordRecoveryPanel')?.classList.remove('hidden');
+            document.getElementById('cloudAuthFields')?.classList.add('hidden');
+            document.getElementById('cloudAuthActions')?.classList.add('hidden');
+            document.getElementById('cloudPasskeyActions')?.classList.add('hidden');
+            ajCloudSetStatus('Enlace de recuperación validado. Crea una contraseña nueva.');
+        }
+        async function ajSaveRecoveredPassword() {
+            const password = document.getElementById('ajRecoveryPassword')?.value || '';
+            const confirm = document.getElementById('ajRecoveryPasswordConfirm')?.value || '';
+            const button = document.getElementById('ajRecoverySaveButton');
+            const status = document.getElementById('ajRecoveryStatus');
+            if (password.length < 10) { if(status) status.textContent='La contraseña debe tener al menos 10 caracteres.'; return; }
+            if (password !== confirm) { if(status) status.textContent='Las contraseñas no coinciden.'; return; }
+            if (!ajSupabase || !ajPasswordRecoveryMode) { if(status) status.textContent='Abre primero el enlace de recuperación más reciente enviado a tu correo.'; return; }
+            button.disabled = true;
+            try {
+                const { error } = await ajSupabase.auth.updateUser({ password });
+                if (error) throw error;
+                document.getElementById('ajRecoveryPassword').value = '';
+                document.getElementById('ajRecoveryPasswordConfirm').value = '';
+                ajPasswordRecoveryMode = false;
+                document.getElementById('ajPasswordRecoveryPanel')?.classList.add('hidden');
+                if (status) status.textContent='Contraseña actualizada. Ya puedes iniciar el acceso inicial y configurar tus factores de seguridad.';
+                ajCloudSetStatus('Contraseña actualizada correctamente. Inicia sesión con tu nueva contraseña.');
+                await ajSupabase.auth.signOut();
+            } catch (error) {
+                if (status) status.textContent='No se pudo actualizar la contraseña: ' + (error?.message || 'inténtalo nuevamente.');
+            } finally {
+                button.disabled = false;
+            }
+        }
         async function ajCloudBootstrapSignIn() {
             const email = (document.getElementById('ajBootstrapEmail')?.value || '').trim().toLowerCase();
             const password = document.getElementById('ajBootstrapPassword')?.value || '';
@@ -3990,13 +4032,17 @@
                 return;
             }
             ajSupabase = window.supabase.createClient(AJ_SUPABASE_URL, AJ_SUPABASE_PUBLISHABLE_KEY, { auth: { experimental: { passkey: true } } });
+            const recoveryHash = new URLSearchParams((window.location.hash || '').replace(/^#/, ''));
+            if (recoveryHash.get('type') === 'recovery') ajShowPasswordRecovery();
             const { data: { session } } = await ajSupabase.auth.getSession();
             if (session && !ajCloudIsAllowedUser(session.user)) await ajSupabase.auth.signOut();
             const { data: { session: validSession } } = await ajSupabase.auth.getSession();
             ajCloudRefreshUI(null);
             if (!validSession) await ajLoadPublicCatalog();
-            if (validSession) await ajMfaGate(validSession.user);
-            ajSupabase.auth.onAuthStateChange(async (_event,currentSession)=>{
+            if (validSession && !ajPasswordRecoveryMode) await ajMfaGate(validSession.user);
+            ajSupabase.auth.onAuthStateChange(async (event,currentSession)=>{
+                if(event === 'PASSWORD_RECOVERY') { ajShowPasswordRecovery(); return; }
+                if(ajPasswordRecoveryMode) return;
                 if(currentSession&&!ajCloudIsAllowedUser(currentSession.user)){await ajSupabase.auth.signOut();return;}
                 if(currentSession){
                     const {data:aal}=await ajSupabase.auth.mfa.getAuthenticatorAssuranceLevel();
