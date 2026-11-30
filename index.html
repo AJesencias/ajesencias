@@ -640,8 +640,10 @@
 </style>
 
 <style id="aj-public-only-view">
-  #privateWorkspaceNav, #section-business, #section-credit, #section-appointments,
-  #section-inventory, #section-prices, #section-accounting, #tab-business { display:none !important; }
+  /* El catálogo público nunca muestra controles ni paneles administrativos. */
+  #pinStatusBtn, #privateWorkspaceNav, #section-business, #section-business:target,
+  #section-credit, #section-appointments, #section-inventory, #section-prices,
+  #section-accounting, #tab-business { display:none !important; }
 </style>
 </head>
 <body class="min-h-screen flex flex-col justify-between">
