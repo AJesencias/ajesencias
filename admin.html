@@ -1303,10 +1303,19 @@
                     <div class="text-center space-y-2"><span class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-white border border-gold-500/30 text-gold-700"><i class="fas fa-lock text-xl"></i></span><h3 class="font-serif-title text-2xl font-bold text-bistre">Acceso privado</h3><p class="text-xs text-bistre/60">Inicia sesión para acceder a la información confidencial y administrativa de AJ Esencias.</p></div>
                     <div class="flex flex-wrap justify-between gap-2 items-center"><span class="text-xs font-bold uppercase tracking-wider text-gold-700">Iniciar sesión</span><button id="cloudSignOutBtn" onclick="ajCloudSignOut()" class="hidden px-3 py-2 border rounded-lg text-xs">Cerrar sesión</button></div>
                     <p id="cloudStatus" class="hidden" aria-live="polite"></p>
-                    <div id="cloudAuthFields" class="grid gap-3"><label class="grid gap-1 text-xs font-semibold text-bistre">Correo electrónico<input id="cloudEmail" type="email" autocomplete="username" placeholder="Correo autorizado" class="p-3 border rounded-lg text-sm bg-white"></label><label class="grid gap-1 text-xs font-semibold text-bistre">Contraseña<input id="cloudPassword" type="password" autocomplete="current-password" minlength="8" placeholder="Contraseña" class="p-3 border rounded-lg text-sm bg-white"></label></div>
-                    <div id="cloudAuthActions" class="grid sm:grid-cols-2 gap-2"><button id="cloudSignInButton" type="button" onclick="ajCloudSignIn()" class="px-5 py-3 rounded-lg gold-gradient-bg text-white text-sm font-bold">Iniciar sesión</button><button onclick="ajCloudSignInPasskey()" class="px-5 py-3 rounded-lg border border-gold-500 text-sm font-bold"><i class="fas fa-face-smile mr-1"></i>Entrar con Face ID</button></div>
+                    <div id="cloudAuthFields" class="grid gap-3"><p class="text-sm text-bistre/70">El acceso requiere tu llave de acceso registrada y un código de Google Authenticator.</p></div>
+                    <div id="cloudAuthActions" class="grid gap-2"><button id="cloudSignInButton" type="button" onclick="ajCloudSignInPasskey()" class="px-5 py-3 rounded-lg gold-gradient-bg text-white text-sm font-bold"><i class="fas fa-face-smile mr-1"></i>Continuar con Face ID</button></div>
                     <p class="text-[11px] text-bistre/55 text-center"><i class="fas fa-shield-halved mr-1"></i>Acceso protegido. Tus datos privados no se muestran al público.</p>
                     <div id="cloudPasskeyActions" class="hidden flex flex-wrap gap-2"><button onclick="ajCloudRegisterPasskey()" class="px-4 py-2 rounded-lg border border-gold-500 text-xs font-bold"><i class="fas fa-fingerprint mr-1"></i>Activar Face ID en este dispositivo</button></div>
+                    <div id="ajMfaPanel" class="hidden rounded-xl border border-gold-500/40 bg-white p-4 space-y-3" role="region" aria-live="polite">
+                      <h4 class="font-bold text-bistre">Verificación en dos pasos</h4>
+                      <p id="ajMfaInstructions" class="text-sm text-bistre/70">Configura Google Authenticator para proteger tu cuenta.</p>
+                      <img id="ajMfaQr" class="hidden mx-auto max-w-[220px] rounded-lg border p-2" alt="Código QR para Google Authenticator">
+                      <div id="ajMfaSecretWrap" class="hidden text-xs break-all"><b>Clave de configuración:</b><code id="ajMfaSecret" class="block select-all p-2 bg-beige-50 rounded"></code><p>No compartas esta clave.</p></div>
+                      <label class="block text-sm font-semibold">Código de 6 dígitos<input id="ajMfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" class="mt-1 w-full p-3 border rounded-lg text-lg tracking-[.3em]"></label>
+                      <button id="ajMfaAction" type="button" onclick="ajMfaSubmitCode()" class="w-full px-4 py-3 rounded-lg gold-gradient-bg text-white font-bold">Verificar código</button>
+                      <p id="ajMfaStatus" class="text-xs" aria-live="polite"></p>
+                    </div>
                     <div id="cloudDataActions" class="hidden flex flex-wrap gap-2"><button onclick="ajCloudSave()" class="px-4 py-2 rounded-lg gold-gradient-bg text-white text-xs font-bold">Guardar datos en la nube</button><button onclick="ajCloudLoad()" class="px-4 py-2 rounded-lg border border-gold-500 text-xs font-bold">Cargar datos de la nube</button><button onclick="ajCloudCreateBackup('Respaldo manual').then(()=>alert('Respaldo creado correctamente.')).catch(e=>alert('No se pudo crear el respaldo: '+e.message))" class="px-4 py-2 rounded-lg border border-gold-500 text-xs font-bold">Crear respaldo ahora</button><button onclick="ajCloudShowBackups()" class="px-4 py-2 rounded-lg border border-beige-300 text-xs">Ver respaldos</button><button onclick="ajCloudShowActivity()" class="px-4 py-2 rounded-lg border border-beige-300 text-xs">Historial de actividad</button></div>
                     <div id="cloudBackupsPanel" class="hidden text-xs space-y-2"></div>
                     <div id="cloudActivityPanel" class="hidden text-xs space-y-2"></div>
@@ -3290,6 +3299,7 @@
         const AJ_SUPABASE_URL = 'https://egkqaymaqednmweaqbaz.supabase.co';
         const AJ_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_zEE8izXWpR3xafes53pjMQ_dP0LQD9k';
         let ajSupabase = null, ajCloudUser = null;
+        let ajMfaPendingUser = null, ajMfaPendingFactorId = null, ajMfaMode = null, ajMfaVerified = false;
         // Bloqueo automático de la administración tras 60 segundos sin actividad.
         const AJ_IDLE_LIMIT_MS = 60 * 1000;
         let ajIdleTimer = null;
@@ -3355,18 +3365,63 @@
                 ajCloudSetStatus('No se pudo activar Face ID: ' + error.message, true);
             }
         }
+        function ajMfaShow(mode, message, factorId) {
+            ajMfaMode=mode; ajMfaPendingFactorId=factorId;
+            document.getElementById('ajMfaPanel')?.classList.remove('hidden');
+            document.getElementById('ajMfaInstructions').textContent=message;
+            document.getElementById('ajMfaQr').classList.toggle('hidden',mode!=='enroll');
+            document.getElementById('ajMfaSecretWrap').classList.toggle('hidden',mode!=='enroll');
+            document.getElementById('ajMfaAction').textContent=mode==='enroll'?'Activar verificación en dos pasos':'Verificar código y entrar';
+            document.getElementById('ajMfaCode').value='';
+        }
+        async function ajMfaGate(user) {
+            if(!user||!ajCloudIsAllowedUser(user)) throw new Error('Cuenta no autorizada.');
+            ajMfaPendingUser=user; ajMfaVerified=false; ajCloudRefreshUI(null);
+            const {data:factors,error}=await ajSupabase.auth.mfa.listFactors(); if(error) throw error;
+            const verified=(factors?.totp||[]).find(f=>f.status==='verified');
+            const {data:aal,error:aalError}=await ajSupabase.auth.mfa.getAuthenticatorAssuranceLevel(); if(aalError) throw aalError;
+            if(verified&&aal?.currentLevel==='aal2'){await ajMfaAfterVerified(user);return;}
+            if(verified){ajMfaShow('challenge','Abre Google Authenticator e introduce el código temporal de seis dígitos.',verified.id);ajCloudSetStatus('Falta verificar el segundo factor.');return;}
+            const pending=(factors?.all||[]).find(f=>f.factor_type==='totp'&&f.status==='unverified');
+            if(pending){try{await ajSupabase.auth.mfa.unenroll({factorId:pending.id});}catch(_){}}
+            const {data:enrollment,error:enrollError}=await ajSupabase.auth.mfa.enroll({factorType:'totp',friendlyName:'AJ Esencias - Google Authenticator'});if(enrollError)throw enrollError;
+            ajMfaPendingFactorId=enrollment.id;
+            document.getElementById('ajMfaQr').src=enrollment.totp.qr_code;
+            document.getElementById('ajMfaSecret').textContent=enrollment.totp.secret;
+            ajMfaShow('enroll','Escanea el QR con Google Authenticator y escribe el código de seis dígitos.',enrollment.id);
+            ajCloudSetStatus('Configura Google Authenticator para continuar.');
+        }
+        async function ajMfaAfterVerified(user) {
+            ajMfaVerified=true;ajMfaPendingUser=null;document.getElementById('ajMfaPanel')?.classList.add('hidden');
+            ajCloudRefreshUI(user);
+            const {data,error}=await ajSupabase.from('aj_business_data').select('payload,updated_at').eq('owner_id',user.id).maybeSingle();if(error)throw error;
+            if(data?.payload){ajCloudApplyPayload(data.payload,data.updated_at);await ajPublishPublicCatalog();}
+            await ajCloudRefreshBackupClock();await ajCloudSubscribe();
+        }
+        async function ajMfaSubmitCode() {
+            const code=(document.getElementById('ajMfaCode')?.value||'').trim();
+            if(!/^\\d{6}$/.test(code))return ajCloudSetStatus('Introduce un código válido de seis dígitos.',true);
+            const button=document.getElementById('ajMfaAction');button.disabled=true;
+            try{
+                if(ajMfaMode==='enroll'){
+                    const {data:challenge,error:ce}=await ajSupabase.auth.mfa.challenge({factorId:ajMfaPendingFactorId});if(ce)throw ce;
+                    const {error}=await ajSupabase.auth.mfa.verify({factorId:ajMfaPendingFactorId,challengeId:challenge.id,code});if(error)throw error;
+                }else if(ajMfaMode==='challenge'){
+                    const {error}=await ajSupabase.auth.mfa.challengeAndVerify({factorId:ajMfaPendingFactorId,code});if(error)throw error;
+                }else throw new Error('No hay una verificación pendiente.');
+                const {data:aal,error:ae}=await ajSupabase.auth.mfa.getAuthenticatorAssuranceLevel();if(ae)throw ae;
+                if(aal?.currentLevel!=='aal2')throw new Error('No se confirmó el nivel AAL2.');
+                const user=ajMfaPendingUser||(await ajSupabase.auth.getUser()).data.user;
+                await ajMfaAfterVerified(user);ajCloudSetStatus('Segundo factor verificado. Acceso privado habilitado.');
+            }catch(e){ajCloudSetStatus('Código no verificado: '+(e?.message||'inténtalo de nuevo'),true);}
+            finally{button.disabled=false;}
+        }
         async function ajCloudSignInPasskey() {
-            try {
-                const { data, error } = await ajSupabase.auth.signInWithPasskey();
-                if (error) throw error;
-                if (!ajCloudIsAllowedUser(data.user)) {
-                    await ajSupabase.auth.signOut();
-                    return ajCloudSetStatus('Esta cuenta no está autorizada para administrar AJ Esencias.', true);
-                }
-                ajCloudRefreshUI(data.user);
-            } catch (error) {
-                ajCloudSetStatus('No se pudo iniciar con Face ID. Usa tu correo y contraseña: ' + error.message, true);
-            }
+            try{
+                const {data,error}=await ajSupabase.auth.signInWithPasskey();if(error)throw error;
+                if(!ajCloudIsAllowedUser(data.user)){await ajSupabase.auth.signOut();return ajCloudSetStatus('Cuenta no autorizada.',true);}
+                await ajMfaGate(data.user);
+            }catch(e){ajCloudSetStatus('No se pudo completar el acceso con Passkey: '+e.message,true);}
         }
         function ajCloudSetStatus(message, isError = false) {
             const el = document.getElementById('cloudStatus');
@@ -3522,33 +3577,7 @@
             ajCloudSetStatus('El registro público está deshabilitado. La propietaria autoriza y crea cada acceso desde Supabase.', true);
             return false;
         }
-        async function ajCloudSignIn() {
-            const email = document.getElementById('cloudEmail')?.value.trim().toLowerCase() || '';
-            const password = document.getElementById('cloudPassword')?.value || '';
-            if (!email || !password) return ajCloudSetStatus('Escribe el correo autorizado y tu contraseña.', true);
-            if (email !== AJ_ADMIN_EMAIL) return ajCloudSetStatus('Por ahora, solo ambardilone06@gmail.com puede iniciar sesión como administradora.', true);
-            if (!ajSupabase) return ajCloudSetStatus('El servicio de acceso todavía está cargando. Recarga la página e inténtalo otra vez.', true);
-            const button = document.querySelector('#cloudAuthActions button');
-            if (button) { button.disabled = true; button.textContent = 'Verificando acceso…'; }
-            try {
-                const { data, error } = await ajSupabase.auth.signInWithPassword({ email, password });
-                if (error) {
-                    const message = /invalid login credentials/i.test(error.message)
-                        ? 'El correo o la contraseña no coinciden. Verifica los datos e inténtalo nuevamente.'
-                        : error.message;
-                    return ajCloudSetStatus(message, true);
-                }
-                if (!data?.user || !ajCloudIsAllowedUser(data.user)) {
-                    await ajSupabase.auth.signOut();
-                    return ajCloudSetStatus('La cuenta autenticada no está autorizada para administrar AJ Esencias.', true);
-                }
-                ajCloudRefreshUI(data.user);
-            } catch (error) {
-                ajCloudSetStatus('No se pudo completar el inicio de sesión: ' + (error?.message || 'Error de conexión'), true);
-            } finally {
-                if (button) { button.disabled = false; button.innerHTML = 'Iniciar sesión'; }
-            }
-        }
+        async function ajCloudSignIn() { ajCloudSetStatus('El acceso por contraseña está deshabilitado. Utiliza Face ID y Google Authenticator.',true); return false; }
         async function ajCloudSignOut() {
             const { error } = await ajSupabase.auth.signOut();
             if (error) return ajCloudSetStatus(error.message, true);
@@ -3932,30 +3961,19 @@
             const { data: { session } } = await ajSupabase.auth.getSession();
             if (session && !ajCloudIsAllowedUser(session.user)) await ajSupabase.auth.signOut();
             const { data: { session: validSession } } = await ajSupabase.auth.getSession();
-            ajCloudRefreshUI(validSession ? validSession.user : null);
+            ajCloudRefreshUI(null);
             if (!validSession) await ajLoadPublicCatalog();
-            if (validSession) {
-                const { data, error } = await ajSupabase.from('aj_business_data').select('payload,updated_at').eq('owner_id', validSession.user.id).maybeSingle();
-                if (!error && data && data.payload) {
-                    ajCloudApplyPayload(data.payload, data.updated_at);
-                    await ajPublishPublicCatalog();
-                }
-                await ajCloudRefreshBackupClock();
-                await ajCloudSubscribe();
-            }
-            ajSupabase.auth.onAuthStateChange(async (_event, currentSession) => {
-                if (currentSession && !ajCloudIsAllowedUser(currentSession.user)) { await ajSupabase.auth.signOut(); return; }
-                ajCloudRefreshUI(currentSession ? currentSession.user : null);
-                if (currentSession) {
-                    const { data, error } = await ajSupabase.from('aj_business_data').select('payload,updated_at').eq('owner_id', currentSession.user.id).maybeSingle();
-                    if (!error && data && data.payload) {
-                        ajCloudApplyPayload(data.payload, data.updated_at);
-                        await ajPublishPublicCatalog();
-                    }
-                    await ajCloudRefreshBackupClock();
-                    await ajCloudSubscribe();
-                } else {
-                    if (ajCloudChannel) { await ajSupabase.removeChannel(ajCloudChannel); ajCloudChannel = null; }
+            if (validSession) await ajMfaGate(validSession.user);
+            ajSupabase.auth.onAuthStateChange(async (_event,currentSession)=>{
+                if(currentSession&&!ajCloudIsAllowedUser(currentSession.user)){await ajSupabase.auth.signOut();return;}
+                if(currentSession){
+                    const {data:aal}=await ajSupabase.auth.mfa.getAuthenticatorAssuranceLevel();
+                    if(aal?.currentLevel==='aal2'){if(!ajMfaVerified||!ajCloudUser)await ajMfaAfterVerified(currentSession.user);}
+                    else if(!ajMfaPendingUser)await ajMfaGate(currentSession.user);
+                }else{
+                    ajMfaVerified=false;ajMfaPendingUser=null;ajCloudRefreshUI(null);
+                    document.getElementById('ajMfaPanel')?.classList.add('hidden');
+                    if(ajCloudChannel){await ajSupabase.removeChannel(ajCloudChannel);ajCloudChannel=null;}
                     await ajLoadPublicCatalog();
                 }
             });
