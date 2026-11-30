@@ -126,7 +126,7 @@ Deno.serve(async (req) => {
     }
 
     const { data: created, error: createError } = await admin.auth.admin.inviteUserByEmail(email, {
-      data: { aj_username: username, aj_tenant_owner_id: actorMembership.tenant_owner_id },
+      data: { aj_username: username, aj_tenant_owner_id: actorMembership.tenant_owner_id, full_name: String(body.full_name ?? '').trim().slice(0, 80) },
     });
     if (createError || !created.user) return json({ error: createError?.message ?? "No se pudo invitar al usuario." }, 400, origin);
 
