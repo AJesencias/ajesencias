@@ -5,6 +5,7 @@ Esta rama **no está desplegada en producción**. No ejecutar la migración ni p
 ## Archivos incluidos
 
 - `supabase/migrations/20261130_aj_tenant_permissions.sql`: políticas RLS por tenant y permisos.
+- `supabase/migrations/20261130_aj_storage_permissions.sql`: permisos de carga, modificación y eliminación de imágenes según membresía y permiso.
 - `supabase/functions/aj-auth/index.ts`: acciones `login` (correo o username) e `invite-user`.
 - `supabase/config.toml`: desactiva la verificación JWT automática solo para `aj-auth`; la acción de invitación valida manualmente el Bearer token con Auth Admin.
 
@@ -88,7 +89,8 @@ El usuario recibe una invitación por correo. La Edge Function valida la sesión
 - Integrar y validar la visibilidad de acciones según rol/permisos; la seguridad real debe seguir en RLS.
 - Añadir pruebas automatizadas: miembro inactivo, usuario externo, employee sin permiso, employee con permiso, admin, master, owner_id manipulado, catálogo público y acceso a Storage.
 - Confirmar que el flujo MFA exige AAL2 antes de cargar datos privados.
-- Revisar las políticas de Storage existentes: políticas PERMISSIVE se combinan con OR.
+- [x] Preparar una migración de Storage que elimina políticas previas específicas del bucket y exige membresía activa con `products.manage` u `offers.manage` para escribir; las imágenes siguen siendo públicas para lectura.
+- Aplicar y probar la migración de Storage en staging antes de producción; comprobar que usuarios sin permiso no puedan subir, reemplazar ni borrar imágenes.
 
 ## Advertencia
 
