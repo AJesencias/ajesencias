@@ -11,6 +11,26 @@
 -- La función es SECURITY DEFINER únicamente para consultar la tabla de membresías,
 -- cuya RLS/FORCE RLS actualmente impide lectura directa a authenticated.
 
+-- Identificador de inicio de sesión. La restricción evita duplicados entre tenants
+-- porque el login resuelve el username sin exponer correos en una API pública.
+alter table public.aj_user_memberships
+  add column if not exists username text;
+
+create unique index if not exists aj_user_memberships_username_lower_uidx
+  on public.aj_user_memberships (lower(username))
+  where username is not null;
+
+update public.aj_user_memberships
+set username = case
+  when user_id = 'f4e575df-5ad9-4651-b3b9-a3691b0fadcc'::uuid then 'ajjeremy'
+  when user_id = 'bb8a9930-f084-4f17-beaf-960304b82e2a'::uuid then 'ajambar'
+  else username
+end
+where user_id in (
+  'f4e575df-5ad9-4651-b3b9-a3691b0fadcc'::uuid,
+  'bb8a9930-f084-4f17-beaf-960304b82e2a'::uuid
+);
+
 create or replace function public.aj_can_access_tenant(
   p_tenant_owner_id uuid,
   p_permission text default null
