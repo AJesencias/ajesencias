@@ -3983,21 +3983,8 @@
         }
 
     
-        // Vinculación explícita del botón de acceso para evitar que un onclick inline quede sin ejecutar.
-        document.addEventListener('DOMContentLoaded', () => {
-            const loginButton = document.getElementById('cloudSignInButton');
-            if (loginButton) {
-                loginButton.addEventListener('click', async () => {
-                    try {
-                        ajCloudSetStatus('Verificando acceso…');
-                        await ajCloudSignIn();
-                    } catch (error) {
-                        console.error('Error al iniciar sesión en AJ Esencias:', error);
-                        ajCloudSetStatus('No se pudo procesar el acceso: ' + (error?.message || 'Error inesperado'), true);
-                    }
-                });
-            }
-        });
+        // El botón usa su onclick ajCloudSignInPasskey(); no agregar un segundo listener
+        // que invoque el acceso por contraseña (deshabilitado) y genere un error contradictorio.
 
         // Abre el formulario privado desde el botón de navegación.
         function openPrivateArea() {
