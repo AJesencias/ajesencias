@@ -1565,8 +1565,8 @@
             
             <!-- Modal Actions Top Header -->
             <div class="flex justify-between items-center pb-4 border-b border-beige-200 no-print">
-                <span class="text-xs font-bold text-gold-700 bg-gold-100 px-3 py-1 rounded-full uppercase tracking-wider">
-                    <i class="fas fa-check-circle mr-1"></i> Cotización Lista
+                <span class="text-xs font-bold text-[#765B36] bg-[#EDE2CF] px-3 py-1 rounded-full uppercase tracking-wider">
+                    <i class="fas fa-file-invoice mr-1"></i> Cotización para el cliente
                 </span>
                 <button onclick="closeQuoteModal()" class="text-bistre/50 hover:text-bistre text-lg">
                     <i class="fas fa-xmark"></i>
@@ -1574,7 +1574,7 @@
             </div>
 
             <!-- PRINTABLE / EXPORTABLE QUOTE CONTAINER -->
-            <div id="quotePrintableArea" class="py-6 px-2 space-y-6 bg-white text-bistre">
+            <div id="quotePrintableArea" class="py-6 px-4 sm:px-6 space-y-6 bg-[#F8F3E9] text-[#482431] border border-[#E3D5BD] rounded-xl">
                 
                 <!-- Quote Header -->
                 <div class="flex justify-between items-start border-b-2 border-gold-500/30 pb-4">
@@ -1651,7 +1651,8 @@
                 <!-- Note Footer -->
                 <div class="border-t border-beige-200 pt-3 text-[11px] text-bistre/60 text-center space-y-1">
                     <p class="italic" id="pdfPersonalMsgText"></p>
-                    <p class="font-semibold text-bistre">¡Gracias por elegir AJ esencias! Tu belleza y delicadeza es nuestra pasión.</p>
+                    <p class="font-semibold text-bistre">¡Gracias por elegir AJ Esencias! Tu belleza y delicadeza es nuestra pasión.</p>
+                    <p class="text-[10px] text-[#765B36]">Cotización sujeta a confirmación de disponibilidad. El envío se cotiza por separado. No constituye comprobante de pago ni factura.</p>
                 </div>
 
             </div>
@@ -1659,7 +1660,7 @@
             <!-- Modal Action Buttons (WhatsApp / PDF / Card Pay / Restart) -->
             <div class="pt-4 border-t border-beige-200 grid grid-cols-1 sm:grid-cols-3 gap-2 no-print">
                 <button onclick="sendQuoteToWhatsApp()" class="py-2.5 px-2 bg-green-600 hover:bg-green-700 text-white rounded-xl font-bold text-xs transition flex items-center justify-center gap-1">
-                    <i class="fab fa-whatsapp"></i> WhatsApp
+                    <i class="fab fa-whatsapp"></i> Enviar pedido a AJ Esencias
                 </button>
                 <button onclick="exportQuoteToPDF()" class="py-2.5 px-2 bg-bistre hover:bg-bistre-light text-white rounded-xl font-bold text-xs transition flex items-center justify-center gap-1">
                     <i class="fas fa-file-pdf text-gold-400"></i> Descargar PDF
