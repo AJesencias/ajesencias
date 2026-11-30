@@ -70,14 +70,22 @@ Header: `Authorization: Bearer <access_token>`
 
 El usuario recibe una invitación por correo. La Edge Function valida la sesión, la membresía activa y la jerarquía de roles. Solo el master puede invitar otro admin; admin solo puede invitar empleados.
 
+## Avances en la rama
+
+- [x] Formulario de inicio por usuario/correo y contraseña.
+- [x] Consulta de membresía propia y tenant al iniciar/restaurar sesión.
+- [x] Sincronización del payload consolidado bajo el `tenant_owner_id`.
+- [x] Panel inicial para invitar usuarios y asignar permisos.
+- [x] Corrección de delimitadores SQL de la función de membresía.
+
 ## Bloqueadores antes de producción
 
-- Integrar el formulario de inicio de sesión de `admin.html` para correo/username y contraseña.
-- Sustituir la allowlist estática del frontend por la membresía obtenida tras autenticación.
+- [x] Integrar el formulario de inicio de sesión de `admin.html` para correo/username y contraseña.
+- [x] Sustituir la allowlist estática del frontend por la membresía obtenida tras autenticación.
 - Cambiar lecturas, escrituras y Realtime de `aj_business_data` para usar `tenant_owner_id`, no `auth.uid()`.
 - Mantener `aj_business_data` restringida a master/admin mientras el payload sea un JSON único; no habilitarla a empleados, porque contiene varios módulos.
-- Refactorizar el payload monolítico por módulos antes de ofrecer permisos granulares reales a empleados.
-- Validar permisos en frontend para ocultar/inhabilitar acciones, sin depender de ello como control de seguridad.
+- Refactorizar el payload monolítico por módulos antes de ofrecer permisos granulares reales a empleados. El panel de invitación deja claro que los empleados no tendrán acceso operativo al payload consolidado hasta completar esa separación.
+- Integrar y validar la visibilidad de acciones según rol/permisos; la seguridad real debe seguir en RLS.
 - Añadir pruebas automatizadas: miembro inactivo, usuario externo, employee sin permiso, employee con permiso, admin, master, owner_id manipulado, catálogo público y acceso a Storage.
 - Confirmar que el flujo MFA exige AAL2 antes de cargar datos privados.
 - Revisar las políticas de Storage existentes: políticas PERMISSIVE se combinan con OR.
