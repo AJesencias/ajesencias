@@ -3350,9 +3350,13 @@
                 else ajScheduleIdleLock();
             }
         });
-        const AJ_ADMIN_EMAIL = 'ambardilone06@gmail.com';
+        // Lista de administradores autorizados. La misma lista debe existir en RLS de Supabase.
+        const AJ_ADMIN_EMAILS = new Set([
+            'ambardilone06@gmail.com',
+            'mejiajeremy2820@gmail.com'
+        ]);
         function ajCloudIsAllowedUser(user) {
-            return !!user && String(user.email || '').toLowerCase() === AJ_ADMIN_EMAIL;
+            return !!user && AJ_ADMIN_EMAILS.has(String(user.email || '').trim().toLowerCase());
         }
         async function ajCloudRegisterPasskey() {
             if (!ajCloudIsAllowedUser(ajCloudUser)) return ajCloudSetStatus('Esta cuenta no está autorizada para administrar AJ Esencias.', true);
