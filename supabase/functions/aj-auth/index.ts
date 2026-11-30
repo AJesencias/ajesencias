@@ -4,12 +4,15 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ALLOWED_ORIGINS = (Deno.env.get("AJ_ALLOWED_ORIGINS") ?? "").split(",").map(v => v.trim()).filter(Boolean);
+const attempts = new Map<string, { count: number; resetAt: number }>();
+const LOGIN_LIMIT = 8;
+const LOGIN_WINDOW_MS = 10 * 60 * 1000;
 
 const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 const anon = createClient(SUPABASE_URL, ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 
 const corsHeaders = (origin: string | null) => ({
-  "Access-Control-Allow-Origin": origin && (ALLOWED_ORIGINS.length === 0 || ALLOWED_ORIGINS.includes(origin)) ? origin : (ALLOWED_ORIGINS[0] ?? "null"),
+  "Access-Control-Allow-Origin": origin && ALLOWED_ORIGINS.includes(origin) ? origin : "null",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
@@ -27,7 +30,7 @@ Deno.serve(async (req) => {
   const origin = req.headers.get("origin");
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(origin) });
   if (req.method !== "POST") return json({ error: "Método no permitido." }, 405, origin);
-  if (ALLOWED_ORIGINS.length && origin && !ALLOWED_ORIGINS.includes(origin)) return json({ error: "Origen no autorizado." }, 403, origin);
+  if (!ALLOWED_ORIGINS.length || !origin || !ALLOWED_ORIGINS.includes(origin)) return json({ error: "Origen no autorizado. Configura AJ_ALLOWED_ORIGINS." }, 403, origin);
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: "Solicitud inválida." }, 400, origin); }
@@ -37,6 +40,13 @@ Deno.serve(async (req) => {
   // Inicio de sesión: correo o nombre de usuario. La búsqueda del correo ocurre
   // exclusivamente en servidor; nunca se expone el correo por una consulta pública.
   if (action === "login") {
+    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+    const key = ip + ":" + String(body.identifier ?? "").trim().toLowerCase();
+    const now = Date.now();
+    const current = attempts.get(key);
+    if (current && current.resetAt > now && current.count >= LOGIN_LIMIT) return json({ error: "Demasiados intentos. Espera 10 minutos y vuelve a intentarlo." }, 429, origin);
+    if (!current || current.resetAt <= now) attempts.set(key, { count: 1, resetAt: now + LOGIN_WINDOW_MS });
+    else current.count += 1;
     const identifier = String(body.identifier ?? "").trim();
     const password = String(body.password ?? "");
     if (!identifier || !password || password.length > 256) return json({ error: "Credenciales inválidas." }, 400, origin);
@@ -71,6 +81,7 @@ Deno.serve(async (req) => {
       return json({ error: "Cuenta no autorizada o suspendida." }, 403, origin);
     }
 
+    attempts.delete(key);
     return json({ session: data.session, user: { id: data.user.id, email: data.user.email } }, 200, origin);
   }
 
