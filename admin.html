@@ -21,7 +21,39 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.0"></script>
+    <script>
+    // Carga resiliente de Supabase: usa un CDN alternativo si el primero falla.
+    window.ajSupabaseLibraryReady = new Promise((resolve) => {
+        const sources = [
+            'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js',
+            'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js'
+        ];
+        let index = 0;
+        const loadNext = () => {
+            if (window.supabase && typeof window.supabase.createClient === 'function') {
+                resolve(true);
+                return;
+            }
+            if (index >= sources.length) {
+                resolve(false);
+                return;
+            }
+            const script = document.createElement('script');
+            script.src = sources[index++];
+            script.async = true;
+            script.onload = () => {
+                if (window.supabase && typeof window.supabase.createClient === 'function') resolve(true);
+                else loadNext();
+            };
+            script.onerror = () => {
+                script.remove();
+                loadNext();
+            };
+            document.head.appendChild(script);
+        };
+        loadNext();
+    });
+    </script>
     <!-- html2pdf JS for PDF export -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
@@ -1740,9 +1772,7 @@
             if (event.target && (event.target.src || event.target.href)) {
                 const file = String(event.target.src || event.target.href);
                 console.warn('AJ Esencias: recurso externo no disponible:', file);
-                if (file.includes('supabase')) {
-                    ajShowProblem('Servicio de conexión no disponible', 'No se pudo cargar Supabase. El acceso privado y la sincronización podrían no funcionar.', 'Comprueba tu conexión y recarga la página.');
-                }
+                // La carga de Supabase tiene un CDN alternativo; el aviso definitivo se muestra al terminar ambos intentos.
                 return;
             }
             console.error('AJ Esencias: error JavaScript:', event.message, event.filename, event.lineno);
@@ -1831,7 +1861,7 @@
             { id: 37, category: "Cuidado Masculino", name: "AEROSOL DE HOMBRE", price: 900, image: "" }
         ];
 
-        window.onload = function() {
+        window.onload = async function() {
             document.getElementById('currYear').innerText = new Date().getFullYear();
             
             // La tienda pública nunca lee los registros privados del almacenamiento local.
@@ -1854,7 +1884,9 @@
             document.getElementById('bizPurchaseDate').value = today;
             document.getElementById('invDate').value = today;
             calculateTotal();
-            if (typeof ajCloudInit === 'function') ajCloudInit();
+            // Espera a que Supabase cargue desde el CDN principal o el alternativo.
+            if (window.ajSupabaseLibraryReady) await window.ajSupabaseLibraryReady;
+            if (typeof ajCloudInit === 'function') await ajCloudInit();
             // La página administrativa abre directamente el acceso autenticado.
             setTimeout(() => { if (typeof openPrivateArea === 'function') openPrivateArea(); }, 0);
         };
