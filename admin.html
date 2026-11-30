@@ -1329,6 +1329,31 @@
                       <p id="ajMfaStatus" class="text-xs" aria-live="polite"></p>
                     </div>
                     <div id="cloudDataActions" class="hidden flex flex-wrap gap-2"><button onclick="ajCloudSave()" class="px-4 py-2 rounded-lg gold-gradient-bg text-white text-xs font-bold">Guardar datos en la nube</button><button onclick="ajCloudLoad()" class="px-4 py-2 rounded-lg border border-gold-500 text-xs font-bold">Cargar datos de la nube</button><button onclick="ajCloudCreateBackup('Respaldo manual').then(()=>alert('Respaldo creado correctamente.')).catch(e=>alert('No se pudo crear el respaldo: '+e.message))" class="px-4 py-2 rounded-lg border border-gold-500 text-xs font-bold">Crear respaldo ahora</button><button onclick="ajCloudShowBackups()" class="px-4 py-2 rounded-lg border border-beige-300 text-xs">Ver respaldos</button><button onclick="ajCloudShowActivity()" class="px-4 py-2 rounded-lg border border-beige-300 text-xs">Historial de actividad</button></div>
+                    <div id="ajUserAdminPanel" class="hidden mt-5 rounded-xl border border-gold-500/30 bg-white p-4 space-y-3">
+                      <div><h4 class="font-bold text-bistre">Administración de usuarios</h4><p class="text-xs text-bistre/60">Invita personal y asigna únicamente los permisos necesarios. El usuario recibirá un correo de invitación.</p></div>
+                      <div class="grid sm:grid-cols-2 gap-3">
+                        <label class="text-xs font-semibold">Nombre completo<input id="ajNewUserName" maxlength="80" class="mt-1 w-full rounded-lg border p-3" placeholder="Nombre del empleado"></label>
+                        <label class="text-xs font-semibold">Correo electrónico<input id="ajNewUserEmail" type="email" autocomplete="email" class="mt-1 w-full rounded-lg border p-3" placeholder="empleado@correo.com"></label>
+                        <label class="text-xs font-semibold">Nombre de usuario<input id="ajNewUsername" maxlength="30" autocomplete="off" class="mt-1 w-full rounded-lg border p-3" placeholder="usuario01"></label>
+                        <label class="text-xs font-semibold">Rol<select id="ajNewUserRole" class="mt-1 w-full rounded-lg border p-3"><option value="employee">Empleado</option><option value="admin">Administrador (solo master)</option></select></label>
+                      </div>
+                      <div class="grid sm:grid-cols-2 gap-2 text-xs">
+                        <label><input type="checkbox" class="aj-new-permission" value="dashboard.view" checked> Ver panel principal</label>
+                        <label><input type="checkbox" class="aj-new-permission" value="catalog.view" checked> Consultar catálogo</label>
+                        <label><input type="checkbox" class="aj-new-permission" value="sales.view"> Consultar ventas</label>
+                        <label><input type="checkbox" class="aj-new-permission" value="sales.create"> Registrar ventas</label>
+                        <label><input type="checkbox" class="aj-new-permission" value="sales.edit"> Modificar o anular ventas</label>
+                        <label><input type="checkbox" class="aj-new-permission" value="receivables.view"> Consultar cuentas por cobrar</label>
+                        <label><input type="checkbox" class="aj-new-permission" value="inventory.view"> Consultar inventario</label>
+                        <label><input type="checkbox" class="aj-new-permission" value="products.manage"> Administrar productos</label>
+                        <label><input type="checkbox" class="aj-new-permission" value="expenses.view"> Consultar gastos</label>
+                        <label><input type="checkbox" class="aj-new-permission" value="expenses.manage"> Registrar y modificar gastos</label>
+                        <label><input type="checkbox" class="aj-new-permission" value="reports.financial"> Informes financieros</label>
+                        <label><input type="checkbox" class="aj-new-permission" value="activity.view"> Historial de actividad</label>
+                      </div>
+                      <button type="button" onclick="ajInviteUser()" class="px-4 py-3 rounded-lg gold-gradient-bg text-white text-xs font-bold">Enviar invitación</button>
+                      <p id="ajUserAdminStatus" class="text-xs" aria-live="polite"></p>
+                    </div>
                     <div id="cloudBackupsPanel" class="hidden text-xs space-y-2"></div>
                     <div id="cloudActivityPanel" class="hidden text-xs space-y-2"></div>
                 </div>
@@ -3633,6 +3658,8 @@
             ajCloudUser = user || null;
             if (!ajCloudUser) { ajMembership = null; ajTenantOwnerId = null; }
             const logged = !!ajCloudUser;
+            const userAdminPanel = document.getElementById('ajUserAdminPanel');
+            if (userAdminPanel) userAdminPanel.classList.toggle('hidden', !logged || !['master','admin'].includes(ajMembership?.role));
             if (logged) { if (!ajLastActivityAt) ajLastActivityAt = Date.now(); ajScheduleIdleLock(); }
             else {
                 ajStopIdleLock();
@@ -3990,6 +4017,34 @@
         let ajCloudApplyingRemote = false;
         let ajCloudChannel = null;
         let ajCloudLastUpdatedAt = null;
+
+        async function ajInviteUser() {
+            const status = document.getElementById('ajUserAdminStatus');
+            const name = (document.getElementById('ajNewUserName')?.value || '').trim();
+            const email = (document.getElementById('ajNewUserEmail')?.value || '').trim().toLowerCase();
+            const username = (document.getElementById('ajNewUsername')?.value || '').trim().toLowerCase();
+            const role = document.getElementById('ajNewUserRole')?.value || 'employee';
+            if (!ajSupabase || !ajCloudUser || !ajMembership) { if(status) status.textContent='Inicia sesión para administrar usuarios.'; return; }
+            if (!name || !email || !/^[a-z0-9_]{3,30}$/.test(username)) { if(status) status.textContent='Completa el nombre, correo y usuario (3 a 30 caracteres: letras, números o guion bajo).'; return; }
+            if (role === 'admin' && ajMembership.role !== 'master') { if(status) status.textContent='Solo el usuario master puede crear administradores.'; return; }
+            const permissions = {};
+            document.querySelectorAll('.aj-new-permission:checked').forEach(el => permissions[el.value] = true);
+            try {
+                const { data: { session }, error: sessionError } = await ajSupabase.auth.getSession();
+                if (sessionError || !session?.access_token) throw new Error('No se pudo validar la sesión actual.');
+                const { data, error } = await ajSupabase.functions.invoke('aj-auth', {
+                    body: { action: 'invite-user', email, username, role, permissions, full_name: name },
+                    headers: { Authorization: 'Bearer ' + session.access_token }
+                });
+                if (error) throw error;
+                if (!data?.ok) throw new Error(data?.error || 'No se pudo enviar la invitación.');
+                if (status) status.textContent = 'Invitación enviada a ' + email + '. Usuario: ' + username + '.';
+                ['ajNewUserName','ajNewUserEmail','ajNewUsername'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
+                document.querySelectorAll('.aj-new-permission').forEach(el => { el.checked = ['dashboard.view','catalog.view'].includes(el.value); });
+            } catch (error) {
+                if (status) status.textContent = 'No se pudo crear el usuario: ' + (error?.message || 'error inesperado.');
+            }
+        }
         let ajCloudWriteInProgress = false;
         let ajCloudWriteQueued = false;
 
