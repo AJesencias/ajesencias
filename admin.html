@@ -3436,7 +3436,7 @@
             try {
                 const { data, error } = await ajSupabase.auth.signInWithPassword({ email, password });
                 if (error) throw error;
-                if (!ajCloudIsAllowedUser(data.user) || String(data.user?.email || '').toLowerCase() !== email) {
+                if (!ajCloudIsAllowedUser(data.user) || String(data.user?.email || '').trim().toLowerCase() !== 'mejiajeremy2820@gmail.com') {
                     await ajSupabase.auth.signOut();
                     throw new Error('La cuenta no está autorizada para este acceso inicial.');
                 }
