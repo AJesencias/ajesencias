@@ -4068,7 +4068,10 @@
             const recoveryHash = new URLSearchParams((window.location.hash || '').replace(/^#/, ''));
             if (recoveryHash.get('type') === 'recovery') ajShowPasswordRecovery();
             const { data: { session } } = await ajSupabase.auth.getSession();
-            if (session && !ajCloudIsAllowedUser(session.user)) await ajSupabase.auth.signOut();
+            if (session) {
+                try { await ajLoadMyMembership(session.user); }
+                catch (_) { await ajSupabase.auth.signOut(); }
+            }
             const { data: { session: validSession } } = await ajSupabase.auth.getSession();
             ajCloudRefreshUI(null);
             if (!validSession) await ajLoadPublicCatalog();
@@ -4076,13 +4079,16 @@
             ajSupabase.auth.onAuthStateChange(async (event,currentSession)=>{
                 if(event === 'PASSWORD_RECOVERY') { ajShowPasswordRecovery(); return; }
                 if(ajPasswordRecoveryMode) return;
-                if(currentSession&&!ajCloudIsAllowedUser(currentSession.user)){await ajSupabase.auth.signOut();return;}
+                if(currentSession){
+                    try { if (!ajMembership || ajMembership.user_id !== currentSession.user.id) await ajLoadMyMembership(currentSession.user); }
+                    catch (_) { await ajSupabase.auth.signOut(); return; }
+                }
                 if(currentSession){
                     const {data:aal}=await ajSupabase.auth.mfa.getAuthenticatorAssuranceLevel();
                     if(aal?.currentLevel==='aal2'){if(!ajMfaVerified||!ajCloudUser)await ajMfaAfterVerified(currentSession.user);}
                     else if(!ajMfaPendingUser)await ajMfaGate(currentSession.user);
                 }else{
-                    ajMfaVerified=false;ajMfaPendingUser=null;ajCloudRefreshUI(null);
+                    ajMfaVerified=false;ajMfaPendingUser=null;ajMembership=null;ajTenantOwnerId=null;ajCloudRefreshUI(null);
                     document.getElementById('ajMfaPanel')?.classList.add('hidden');
                     if(ajCloudChannel){await ajSupabase.removeChannel(ajCloudChannel);ajCloudChannel=null;}
                     await ajLoadPublicCatalog();
