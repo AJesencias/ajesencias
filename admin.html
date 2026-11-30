@@ -735,7 +735,7 @@
     <!-- Top Header -->
     <header class="bg-white border-b border-beige-200 sticky top-0 z-40 shadow-sm no-print">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between">
-            <div class="flex items-center gap-3 cursor-pointer min-w-0" onclick="switchTab('calculator')" aria-label="Ir al inicio de AJ Esencias">
+            <div class="flex items-center gap-3 min-w-0" aria-label="AJ Esencias administración">
                 <img src="assets/aj-esencias-logo.svg" alt="Logotipo oficial de AJ Esencias" class="brand-logo brand-header-mark">
                 <div class="min-w-0">
                     <h1 class="text-xl sm:text-2xl font-serif-title font-bold brand-wordmark gold-gradient-text leading-none">AJ ESENCIAS</h1>
@@ -744,28 +744,18 @@
                 </div>
             </div>
 
-            <!-- Acceso rápido al carrito del cliente -->
-            <div class="flex items-center gap-2">
-                <button id="ajHeaderCartButton" type="button" onclick="openAjShoppingCart()" class="relative inline-flex items-center justify-center gap-2 rounded-full border border-[#B99A62] bg-[#482431] px-3 py-2 text-white shadow-md hover:brightness-110 transition" aria-label="Ver carrito de compras">
-                    <i class="fas fa-shopping-cart text-sm"></i><span class="hidden sm:inline text-xs font-bold">Mi carrito</span>
-                    <span id="ajHeaderCartCount" class="absolute -right-1.5 -top-1.5 min-w-5 h-5 px-1 rounded-full bg-[#B99A62] text-white text-[10px] font-extrabold flex items-center justify-center">0</span>
-                </button>
-                <!-- Lock / Admin Session Status -->
-                <div class="flex items-center space-x-2">
-                
+            <!-- Estado de la sesión administrativa -->
+            <div class="flex items-center space-x-2">
                 <button id="pinStatusBtn" type="button" onclick="if(typeof openPrivateArea==='function'){openPrivateArea();}else{document.querySelectorAll('.tab-content').forEach(function(el){el.classList.add('hidden');});var panel=document.getElementById('section-business');if(panel){panel.classList.remove('hidden');panel.scrollIntoView({behavior:'smooth',block:'start'});}} return false;" class="px-3 py-1.5 text-xs rounded-full border border-gold-500/40 text-bistre hover:bg-beige-100 transition flex items-center space-x-2">
                     <i id="pinLockIcon" class="fas fa-lock text-gold-600"></i>
                     <span id="pinLockText">Sección Protegida</span>
                 </button>
-                </div>
             </div>
         </div>
 
         <!-- Navigation Bar (Protected Tabs require PIN 1221) -->
         <nav class="bg-beige-100/60 border-t border-beige-200">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 flex overflow-x-auto whitespace-nowrap scrollbar-none py-1 gap-2 text-sm">
-                <a href="./index.html" id="tab-calculator" class="nav-tab px-4 py-2 rounded-lg font-medium transition flex items-center gap-2 bg-white text-bistre shadow-sm border border-gold-500/30"><i class="fas fa-store text-gold-600"></i> Volver a la tienda</a>
-                
                 <span id="tab-business" class="nav-tab px-4 py-2 rounded-lg font-medium text-bistre flex items-center gap-2"><i class="fas fa-lock text-gold-600"></i> Administración privada</span>
             </div>
         </nav>
