@@ -1705,18 +1705,13 @@
 
             </div>
 
-            <!-- Modal Action Buttons (WhatsApp / PDF / Card Pay / Restart) -->
-            <div class="pt-4 border-t border-beige-200 grid grid-cols-1 sm:grid-cols-3 gap-2 no-print">
-                <button onclick="sendQuoteToWhatsApp()" class="py-2.5 px-2 bg-green-600 hover:bg-green-700 text-white rounded-xl font-bold text-xs transition flex items-center justify-center gap-1">
-                    <i class="fab fa-whatsapp"></i> WhatsApp
-                </button>
-                <button onclick="exportQuoteToPDF()" class="py-2.5 px-2 bg-bistre hover:bg-bistre-light text-white rounded-xl font-bold text-xs transition flex items-center justify-center gap-1">
-                    <i class="fas fa-file-pdf text-gold-400"></i> Descargar PDF
-                </button>
-                
-                <button onclick="startNewQuote()" class="py-2.5 px-2 gold-gradient-bg text-white rounded-xl font-bold text-xs transition flex items-center justify-center gap-1">
-                    <i class="fas fa-plus-circle"></i> Nueva Cotización
-                </button>
+            <!-- Acciones de cotización y comprobante interno -->
+            <div class="pt-4 border-t border-beige-200 grid grid-cols-1 sm:grid-cols-2 gap-2 no-print">
+                <button onclick="printAjInternalDocument('page')" class="py-2.5 px-2 bg-bistre text-white rounded-xl font-bold text-xs"><i class="fas fa-file-invoice mr-1"></i> Imprimir formato página</button>
+                <button onclick="printAjInternalDocument('thermal')" class="py-2.5 px-2 bg-[#482431] text-white rounded-xl font-bold text-xs"><i class="fas fa-receipt mr-1"></i> Imprimir tirilla 80 mm</button>
+                <button onclick="sendQuoteToWhatsApp()" class="py-2.5 px-2 bg-green-600 text-white rounded-xl font-bold text-xs"><i class="fab fa-whatsapp mr-1"></i> WhatsApp</button>
+                <button onclick="exportQuoteToPDF()" class="py-2.5 px-2 bg-bistre text-white rounded-xl font-bold text-xs"><i class="fas fa-file-pdf text-gold-400 mr-1"></i> Descargar PDF</button>
+                <button onclick="startNewQuote()" class="py-2.5 px-2 gold-gradient-bg text-white rounded-xl font-bold text-xs sm:col-span-2"><i class="fas fa-plus-circle mr-1"></i> Nueva Cotización</button>
             </div>
 
         </div>
@@ -2687,6 +2682,43 @@
         function closeQuoteModal() {
             document.getElementById('quoteModal').classList.add('hidden');
         }
+        // Impresión de comprobante comercial interno: no emite NCF ni e-CF.
+        function ajInvoiceEscape(value) {
+            return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+        }
+        function printAjInternalDocument(format) {
+            const q = currentGeneratedQuote;
+            if (!q) return alert('Primero genera una cotización.');
+            const thermal = format === 'thermal';
+            const money = n => 'RD$ ' + Number(n || 0).toLocaleString('es-DO', {minimumFractionDigits:2,maximumFractionDigits:2});
+            const rows = q.items.map(item => `<tr><td>${ajInvoiceEscape(item.qty)} × ${ajInvoiceEscape(item.name)}</td><td class="num">${money(item.subtotal)}</td></tr>`).join('');
+            const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Comprobante AJ Esencias ${ajInvoiceEscape(q.id)}</title>
+            <style>
+            *{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#30252a;margin:0;padding:${thermal?'4mm':'18mm'}}
+            .paper{width:${thermal?'72mm':'100%'};max-width:${thermal?'72mm':'780px'};margin:auto}
+            .brand{text-align:center;border-bottom:2px solid #b99a62;padding-bottom:10px}.brand h1{margin:0;color:#482431;font-family:Georgia,serif;font-size:${thermal?'22px':'32px'}}.muted{color:#74666a;font-size:11px}
+            h2{text-align:center;font-size:${thermal?'15px':'21px'};margin:14px 0 4px;color:#482431}
+            .meta{font-size:11px;line-height:1.6;margin:12px 0}table{width:100%;border-collapse:collapse;font-size:${thermal?'11px':'13px'}}td{padding:6px 2px;border-bottom:1px dashed #ddd;vertical-align:top}.num{text-align:right;white-space:nowrap}
+            .total{font-size:${thermal?'16px':'21px'};font-weight:bold;color:#482431;border-top:2px solid #b99a62;padding-top:10px;margin-top:10px;text-align:right}
+            .note{font-size:9px;text-align:center;color:#76666b;line-height:1.4;margin-top:16px;border-top:1px solid #ddd;padding-top:10px}
+            .thanks{text-align:center;font-size:11px;margin-top:12px;color:#482431}
+            @page{size:${thermal?'80mm auto':'A4'};margin:${thermal?'2mm':'12mm'}}
+            @media print{body{padding:0}.paper{max-width:none}}
+            </style></head><body><main class="paper">
+            <header class="brand"><h1>AJ ESENCIAS</h1><div class="muted">Perfumería · Cuidado personal · Detalles</div><div class="muted">WhatsApp: +1 (809) 697-8498</div></header>
+            <h2>COMPROBANTE INTERNO DE VENTA</h2><div class="meta"><b>No.:</b> ${ajInvoiceEscape(q.id)}<br><b>Fecha:</b> ${ajInvoiceEscape(q.date)}<br><b>Cliente:</b> ${ajInvoiceEscape(q.clientName)}<br><b>Teléfono:</b> ${ajInvoiceEscape(q.clientPhone)}</div>
+            <table><tbody>${rows}</tbody></table>
+            <div class="meta">Subtotal: <b>${money(q.subtotal)}</b>${q.addonPrice>0?'<br>Dedicatoria: <b>'+money(q.addonPrice)+'</b>':''}</div>
+            <div class="total">TOTAL: ${money(q.grandTotal)}</div>
+            ${q.isAbono?'<div class="meta">Abonado: <b>'+money(q.abonoAmount)+'</b><br>Balance pendiente: <b>'+money(q.pendingBalance)+'</b></div>':''}
+            <div class="thanks">¡Gracias por comprar en AJ Esencias!</div>
+            <div class="note">Documento de control comercial interno. No es comprobante fiscal; no contiene NCF ni e-CF.</div>
+            </main><script>window.onload=()=>setTimeout(()=>window.print(),250);<\/script></body></html>`;
+            const win = window.open('', '_blank', 'width=900,height=700');
+            if (!win) return alert('Permite las ventanas emergentes para imprimir el comprobante.');
+            win.document.open(); win.document.write(html); win.document.close();
+        }
+
 
         function startNewQuote() {
             closeQuoteModal();
