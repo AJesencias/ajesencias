@@ -2813,7 +2813,7 @@
                     '<td class="p-2">' + ajInvoiceEscape(invoice.customer_name) + '</td>' +
                     '<td class="p-2 text-right whitespace-nowrap">' + ajInvoiceMoney(invoice.total) + '</td>' +
                     '<td class="p-2 text-right whitespace-nowrap">' + ajInvoiceMoney(invoice.balance_due) + '</td>' +
-                    '<td class="p-2 whitespace-nowrap"><button onclick="ajPrintSavedInvoice(\'' + invoice.id + '\',\'page\')" class="text-bistre underline mr-2">Página</button><button onclick="ajPrintSavedInvoice(\'' + invoice.id + '\',\'thermal\')" class="text-bistre underline">80 mm</button></td>' +
+                    '<td class="p-2 whitespace-nowrap"><button onclick="ajPrintSavedInvoice(\'' + invoice.id + '\',\'thermal\')" class="text-bistre underline">Imprimir tirilla 80 mm</button></td>' +
                     '</tr>';
             }).join('') || '<tr><td colspan="6" class="p-4 text-center text-bistre/50">No hay facturas que coincidan.</td></tr>';
         }
