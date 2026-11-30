@@ -1297,7 +1297,16 @@
                     <div class="text-center space-y-2"><span class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-white border border-gold-500/30 text-gold-700"><i class="fas fa-lock text-xl"></i></span><h3 class="font-serif-title text-2xl font-bold text-bistre">Acceso privado</h3><p class="text-xs text-bistre/60">Inicia sesión para acceder a la información confidencial y administrativa de AJ Esencias.</p></div>
                     <div class="flex flex-wrap justify-between gap-2 items-center"><span class="text-xs font-bold uppercase tracking-wider text-gold-700">Iniciar sesión</span><button id="cloudSignOutBtn" onclick="ajCloudSignOut()" class="hidden px-3 py-2 border rounded-lg text-xs">Cerrar sesión</button></div>
                     <p id="cloudStatus" class="hidden" aria-live="polite"></p>
-                    <div id="cloudAuthFields" class="grid gap-3"><p class="text-sm text-bistre/70">El acceso requiere tu llave de acceso registrada y un código de Google Authenticator.</p></div>
+                    <div id="cloudAuthFields" class="grid gap-3">
+                        <p class="text-sm text-bistre/70">Acceso habitual: llave de acceso (Face ID) y Google Authenticator.</p>
+                        <div class="rounded-xl border border-gold-500/30 bg-white p-3 space-y-2">
+                          <p class="text-xs font-bold text-gold-700">Primer acceso de Jeremy · configuración inicial</p>
+                          <label class="block text-xs font-semibold">Correo electrónico<input id="ajBootstrapEmail" type="email" value="mejiajeremy2820@gmail.com" readonly autocomplete="username" class="mt-1 w-full rounded-lg border p-3 bg-beige-50 text-sm"></label>
+                          <label class="block text-xs font-semibold">Contraseña de su cuenta<input id="ajBootstrapPassword" type="password" autocomplete="current-password" placeholder="Contraseña de Supabase" class="mt-1 w-full rounded-lg border p-3 text-sm"></label>
+                          <button id="ajBootstrapSignIn" type="button" onclick="ajCloudBootstrapSignIn()" class="w-full px-4 py-3 rounded-lg border border-gold-500 text-bistre text-sm font-bold">Acceso inicial seguro</button>
+                          <p class="text-[11px] text-bistre/55">Disponible únicamente para la cuenta autorizada de Jeremy. Después de registrar su Passkey retiraremos este acceso inicial.</p>
+                        </div>
+                    </div>
                     <div id="cloudAuthActions" class="grid gap-2"><button id="cloudSignInButton" type="button" onclick="ajCloudSignInPasskey()" class="px-5 py-3 rounded-lg gold-gradient-bg text-white text-sm font-bold"><i class="fas fa-face-smile mr-1"></i>Continuar con Face ID</button></div>
                     <p class="text-[11px] text-bistre/55 text-center"><i class="fas fa-shield-halved mr-1"></i>Acceso protegido. Tus datos privados no se muestran al público.</p>
                     <div id="cloudPasskeyActions" class="hidden flex flex-wrap gap-2"><button onclick="ajCloudRegisterPasskey()" class="px-4 py-2 rounded-lg border border-gold-500 text-xs font-bold"><i class="fas fa-fingerprint mr-1"></i>Activar Face ID en este dispositivo</button></div>
@@ -3357,7 +3366,9 @@
             try {
                 const { data, error } = await ajSupabase.auth.registerPasskey();
                 if (error) throw error;
-                ajCloudSetStatus('Face ID quedó registrado correctamente en este dispositivo.');
+                ajCloudSetStatus('Face ID quedó registrado correctamente en este dispositivo. El acceso inicial temporal se retirará en la siguiente actualización.');
+                const bootstrap = document.getElementById('cloudAuthFields');
+                if (bootstrap) bootstrap.classList.add('hidden');
                 alert('¡Listo! Tu llave de acceso quedó registrada. La próxima vez podrás entrar con Face ID.');
             } catch (error) {
                 ajCloudSetStatus('No se pudo activar Face ID: ' + error.message, true);
@@ -3413,6 +3424,29 @@
                 await ajMfaAfterVerified(user);ajCloudSetStatus('Segundo factor verificado. Acceso privado habilitado.');
             }catch(e){ajCloudSetStatus('Código no verificado: '+(e?.message||'inténtalo de nuevo'),true);}
             finally{button.disabled=false;}
+        }
+        async function ajCloudBootstrapSignIn() {
+            const email = (document.getElementById('ajBootstrapEmail')?.value || '').trim().toLowerCase();
+            const password = document.getElementById('ajBootstrapPassword')?.value || '';
+            const button = document.getElementById('ajBootstrapSignIn');
+            if (email !== 'mejiajeremy2820@gmail.com') return ajCloudSetStatus('Este acceso inicial no está habilitado para esa cuenta.', true);
+            if (!password) return ajCloudSetStatus('Introduce la contraseña de la cuenta de Jeremy.', true);
+            if (!ajSupabase) return ajCloudSetStatus('El servicio de autenticación todavía no está listo. Recarga la página.', true);
+            button.disabled = true;
+            try {
+                const { data, error } = await ajSupabase.auth.signInWithPassword({ email, password });
+                if (error) throw error;
+                if (!ajCloudIsAllowedUser(data.user) || String(data.user?.email || '').toLowerCase() !== email) {
+                    await ajSupabase.auth.signOut();
+                    throw new Error('La cuenta no está autorizada para este acceso inicial.');
+                }
+                document.getElementById('ajBootstrapPassword').value = '';
+                ajCloudSetStatus('Cuenta verificada. Completa Google Authenticator y registra tu Face ID.');
+            } catch (error) {
+                ajCloudSetStatus('No se pudo completar el acceso inicial: ' + (error?.message || 'verifica tus credenciales.'), true);
+            } finally {
+                button.disabled = false;
+            }
         }
         async function ajCloudSignInPasskey() {
             try{
