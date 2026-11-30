@@ -247,6 +247,57 @@ create policy "AJ tenant purchases delete"
 on public.aj_purchases for delete to authenticated
 using (public.aj_can_access_tenant(owner_id, 'purchases.register'));
 
+
+-- Permisos expresamente seleccionados para Jeremy (rol master).
+-- Se conservan ambos UUID y el tenant de Ámbar; no se reasignan registros.
+update public.aj_user_memberships
+set permissions = '{
+  "dashboard.view": true,
+  "catalog.view": true,
+  "offers.manage": true,
+  "sales.view": true,
+  "sales.create": true,
+  "sales.edit": true,
+  "clients.manage": true,
+  "receivables.view": true,
+  "inventory.view": true,
+  "products.manage": true,
+  "products.delete": true,
+  "purchases.register": true,
+  "suppliers.manage": true,
+  "expenses.view": true,
+  "expenses.manage": true,
+  "costs.view": true,
+  "reports.financial": true,
+  "cashflow.view": true,
+  "employees.view": true,
+  "payroll.view": true,
+  "payroll.manage": true,
+  "backups.manage": true,
+  "activity.view": true,
+  "users.manage": true,
+  "permissions.assign": true,
+  "settings.manage": true,
+  "system.admin_full": true
+}'::jsonb
+where tenant_owner_id = 'bb8a9930-f084-4f17-beaf-960304b82e2a'::uuid
+  and user_id = 'f4e575df-5ad9-4651-b3b9-a3691b0fadcc'::uuid
+  and role = 'master';
+
+-- Catálogo público: mantener lectura pública, permitir publicación al tenant
+-- mediante los mismos permisos de productos/ofertas.
+drop policy if exists "AJ authorized admin manage public catalog" on public.aj_public_catalog;
+create policy "AJ tenant manage public catalog"
+on public.aj_public_catalog for all to authenticated
+using (
+  public.aj_can_access_tenant(owner_id, 'products.manage')
+  or public.aj_can_access_tenant(owner_id, 'offers.manage')
+)
+with check (
+  public.aj_can_access_tenant(owner_id, 'products.manage')
+  or public.aj_can_access_tenant(owner_id, 'offers.manage')
+);
+
 -- NOTA IMPORTANTE:
 -- El panel actual sincroniza inventario, ventas, clientes, nómina, gastos y
 -- configuración mediante aj_business_data (payload JSON consolidado). Por eso
