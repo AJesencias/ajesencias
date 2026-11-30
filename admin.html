@@ -3603,7 +3603,7 @@
         async function ajPublishPublicCatalog() {
             if (!ajSupabase || !ajCloudUser || !ajCloudIsAllowedUser(ajCloudUser)) return false;
             const safeRows = products.map(ajSanitizePublicProduct).filter(p => p.id && p.name).map(p => ({
-                product_id: p.id, owner_id: ajCloudUser.id, category: p.category,
+                product_id: p.id, owner_id: ajTenantOwnerId, category: p.category,
                 name: p.name, price: p.price, image_url: p.image, image_gallery: p.images || [], image_rotation: p.imageRotation || 0, is_active: true,
                 updated_at: new Date().toISOString()
             }));
@@ -3882,7 +3882,7 @@
         async function ajCloudRefreshBackupClock() {
             if (!ajSupabase || !ajCloudUser) return;
             const { data, error } = await ajSupabase.from('aj_business_backups')
-                .select('created_at').eq('owner_id', ajCloudUser.id)
+                .select('created_at').eq('owner_id', ajTenantOwnerId)
                 .order('created_at', { ascending: false }).limit(1);
             if (!error && data && data.length) ajCloudLastBackupAt = new Date(data[0].created_at).getTime();
         }
@@ -3898,7 +3898,7 @@
                 .select('id').eq('owner_id', ajTenantOwnerId).order('created_at', { ascending: false }).range(30, 500);
             if (!listError && oldRows && oldRows.length) {
                 const { error: deleteError } = await ajSupabase.from('aj_business_backups')
-                    .delete().eq('owner_id', ajCloudUser.id).in('id', oldRows.map(row => row.id));
+                    .delete().eq('owner_id', ajTenantOwnerId).in('id', oldRows.map(row => row.id));
                 if (deleteError) console.warn('No se pudieron depurar respaldos antiguos:', deleteError.message);
             }
             await ajCloudRecordActivity('respaldo_creado', 'respaldo', null, { label });
@@ -3911,7 +3911,7 @@
             panel.classList.remove('hidden');
             panel.innerHTML = '<p>Cargando respaldos…</p>';
             const { data, error } = await ajSupabase.from('aj_business_backups')
-                .select('id,label,created_at').eq('owner_id', ajCloudUser.id)
+                .select('id,label,created_at').eq('owner_id', ajTenantOwnerId)
                 .order('created_at', { ascending: false }).limit(10);
             if (error) { panel.innerHTML = '<p class="text-red-600">No se pudieron consultar los respaldos. Ejecuta primero la configuración SQL de AJ Esencias.</p>'; return; }
             panel.innerHTML = '<h4 class="font-bold">Respaldos disponibles</h4>' +
@@ -3937,7 +3937,7 @@
             panel.classList.remove('hidden');
             panel.innerHTML = '<p>Cargando actividad…</p>';
             const { data, error } = await ajSupabase.from('aj_activity_log').select('action,entity_type,entity_id,details,created_at')
-                .eq('owner_id', ajCloudUser.id).order('created_at', { ascending: false }).limit(25);
+                .eq('owner_id', ajTenantOwnerId).order('created_at', { ascending: false }).limit(25);
             if (error) { panel.innerHTML = '<p class="text-red-600">No se pudo consultar el historial. Ejecuta primero la configuración SQL.</p>'; return; }
             panel.innerHTML = '<h4 class="font-bold">Actividad reciente</h4>' +
                 (data || []).map(row => '<div class="border-b py-2"><strong>' + safeText(row.action) + '</strong> · ' + safeText(row.details?.product_name || row.entity_type) + '<br><span class="text-gray-500">' + new Date(row.created_at).toLocaleString('es-DO') + '</span></div>').join('') ||
@@ -3960,7 +3960,7 @@
             panel.classList.remove('hidden');
             panel.innerHTML = '<p>Cargando historial…</p>';
             const { data, error } = await ajSupabase.from('aj_product_image_history').select('id,image_url,action,created_at')
-                .eq('owner_id', ajCloudUser.id).eq('product_id', String(productId))
+                .eq('owner_id', ajTenantOwnerId).eq('product_id', String(productId))
                 .order('created_at', { ascending: false }).limit(20);
             if (error) { panel.innerHTML = '<p class="text-red-600">No se pudo cargar el historial. Ejecuta primero la configuración SQL.</p>'; return; }
             panel.innerHTML = (data || []).map(row => '<div class="flex items-center gap-2 border rounded-lg p-2"><img src="' + safeText(row.image_url) + '" alt="" class="w-12 h-12 object-cover rounded"><span class="flex-1">' + safeText(row.action) + '<br><span class="text-gray-500">' + new Date(row.created_at).toLocaleString('es-DO') + '</span></span><button class="text-gold-700 underline font-bold" onclick="restoreProductImageHistory(\'' + row.id + '\')">Recuperar</button></div>').join('') || '<p>No hay fotografías anteriores archivadas.</p>';
@@ -3971,7 +3971,7 @@
             const product = products.find(p => String(p.id) === String(productId));
             if (!product || !confirm('¿Recuperar esta fotografía para ' + product.name + '?')) return;
             const { data, error } = await ajSupabase.from('aj_product_image_history').select('image_url')
-                .eq('owner_id', ajCloudUser.id).eq('id', historyId).single();
+                .eq('owner_id', ajTenantOwnerId).eq('id', historyId).single();
             if (error || !data) return alert('No se pudo recuperar la fotografía: ' + (error?.message || 'No encontrada'));
             if (product.image && product.image.startsWith('http') && product.image !== data.image_url) {
                 await ajCloudArchiveProductImage(product, product.image, 'reemplazada');
@@ -3999,7 +3999,7 @@
             ajCloudWriteInProgress = true;
             const stamp = new Date().toISOString();
             const { error } = await ajSupabase.from('aj_business_data').upsert(
-                { owner_id: ajCloudUser.id, payload: ajCloudSnapshot(), updated_at: stamp },
+                { owner_id: ajTenantOwnerId, payload: ajCloudSnapshot(), updated_at: stamp },
                 { onConflict: 'owner_id' }
             );
             ajCloudWriteInProgress = false;
