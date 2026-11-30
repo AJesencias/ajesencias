@@ -676,6 +676,10 @@
   #section-business { display:block !important; }
   body.aj-admin-page .admin-only-note { display:block; }
 </style>
+<style id="aj-admin-hide-public-store">
+  /* En la ruta administrativa no se muestra la tienda pública ni el carrito de clientes. */
+  #section-calculator, #ajShoppingCartModal, #ajHeaderCartButton { display:none !important; }
+</style>
 </head>
 <body class="aj-admin-page min-h-screen flex flex-col justify-between">
 
