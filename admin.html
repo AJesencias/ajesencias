@@ -3400,7 +3400,7 @@
         }
         async function ajMfaSubmitCode() {
             const code=(document.getElementById('ajMfaCode')?.value||'').trim();
-            if(!/^\\d{6}$/.test(code))return ajCloudSetStatus('Introduce un código válido de seis dígitos.',true);
+            if(!/^\d{6}$/.test(code))return ajCloudSetStatus('Introduce un código válido de seis dígitos.',true);
             const button=document.getElementById('ajMfaAction');button.disabled=true;
             try{
                 if(ajMfaMode==='enroll'){
