@@ -283,14 +283,14 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select m.tenant_owner_id, m.username, m.role, m.permissions, m.is_active
   from public.aj_user_memberships m
   where m.user_id = auth.uid()
     and m.is_active is true
   order by (m.role = 'master') desc, (m.role = 'admin') desc
   limit 1;
-$;
+$$;
 
 revoke all on function public.aj_get_my_membership() from public;
 revoke all on function public.aj_get_my_membership() from anon;
