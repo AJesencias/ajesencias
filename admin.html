@@ -4065,7 +4065,7 @@
                 const { data: { session }, error: sessionError } = await ajSupabase.auth.getSession();
                 if (sessionError || !session?.access_token) throw new Error('No se pudo validar la sesión actual.');
                 const { data, error } = await ajSupabase.functions.invoke('aj-auth', {
-                    body: { action: 'invite-user', email, username, role, permissions, full_name: name },
+                    body: { action: 'invite-user', tenant_owner_id: ajTenantOwnerId, email, username, role, permissions, full_name: name },
                     headers: { Authorization: 'Bearer ' + session.access_token }
                 });
                 if (error) throw error;
