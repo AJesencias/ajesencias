@@ -19,6 +19,11 @@ Fecha: 2026-12-01
 - No hay evidencia de pruebas automatizadas ni de integración ejecutadas para estos cambios. El rate limit, SQL y Storage siguen pendientes de validación en staging.
 - La facturación del PR #4 requiere aplicar primero la cadena de migraciones en staging y probar numeración, importes, aislamiento por tenant e impresión.
 
+## Auditoría previa disponible
+
+- `docs/AJ_SUPABASE_READ_ONLY_AUDIT.sql` contiene consultas exclusivamente de lectura para inspeccionar columnas, membresías, índices, constraints, RLS, políticas actuales, rutas del bucket, funciones y grants. Ejecutar primero en staging y conservar los resultados.
+- Esta auditoría no se ha ejecutado porque no hay una conexión autorizada a la instancia Supabase desde esta sesión.
+
 ## Orden de validación recomendado
 
 1. Crear/usar un proyecto Supabase de staging separado de producción.
