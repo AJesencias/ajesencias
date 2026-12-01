@@ -4265,7 +4265,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
             if (!q) return alert('Primero genera el documento con los productos y datos del cliente.');
             if (q.invoice_number) return alert('Esta cotización ya fue guardada como factura ' + ajInvoiceDisplayNumber(q.invoice_number) + '.');
             if (ajInvoiceSaveInProgress) return;
-            if (!ajSupabase || !ajCloudUser || !ajMfaVerified) return alert('Inicia sesión y verifica el segundo factor antes de guardar facturas.');
+            if (!ajSupabase || !ajCloudUser || !ajMfaVerified || !['master','admin'].includes(ajMembership?.role)) return alert('Solo una cuenta administradora con segundo factor verificado puede guardar facturas internas.');
             if (!Array.isArray(q.items) || !q.items.length) return alert('La factura debe contener al menos un producto.');
             if (Number(q.abonoAmount || 0) > Number(q.grandTotal || 0)) return alert('El abono no puede superar el total.');
             const button = document.getElementById('ajSaveInvoiceButton');
@@ -4325,8 +4325,8 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
         async function ajLoadInvoiceHistory(silent = false) {
             const status = document.getElementById('ajInvoiceHistoryStatus');
             const rows = document.getElementById('ajInvoiceHistoryRows');
-            if (!ajSupabase || !ajCloudUser || !ajMfaVerified) {
-                if (status) status.textContent = 'Inicia sesión y verifica el segundo factor para consultar facturas.';
+            if (!ajSupabase || !ajCloudUser || !ajMfaVerified || !['master','admin'].includes(ajMembership?.role)) {
+                if (status) status.textContent = 'Solo una cuenta administradora con segundo factor verificado puede consultar facturas.';
                 if (rows) rows.innerHTML = '<tr><td colspan="6" class="p-4 text-center">Acceso privado requerido.</td></tr>';
                 return;
             }
