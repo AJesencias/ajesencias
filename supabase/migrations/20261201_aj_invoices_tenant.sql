@@ -63,7 +63,7 @@ create or replace function public.aj_validate_invoice_amounts()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $invoice$
 declare
   v_subtotal numeric(12,2);
   v_invalid boolean;
@@ -103,7 +103,7 @@ begin
 
   return new;
 end;
-$;
+$invoice$;
 
 drop trigger if exists aj_invoices_validate_amounts on public.aj_invoices;
 create trigger aj_invoices_validate_amounts
