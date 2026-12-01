@@ -65,7 +65,7 @@ begin
     blocked_until = case
       when current_attempt.blocked_until > now() then current_attempt.blocked_until
       when current_attempt.window_started_at <= now() - make_interval(secs => p_window_seconds) then null
-      when current_attempt.attempts + 1 >= p_max_attempts then now() + make_interval(secs => p_window_seconds)
+      when current_attempt.attempts >= p_max_attempts then now() + make_interval(secs => p_window_seconds)
       else current_attempt.blocked_until
     end
   returning attempts, blocked_until into v_attempts, v_blocked_until;
