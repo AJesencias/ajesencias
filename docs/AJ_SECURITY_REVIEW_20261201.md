@@ -11,12 +11,12 @@ Fecha: 2026-12-01
 
 ## Bloqueadores que siguen abiertos
 
-- El limitador de inicio de sesión usa un `Map` en memoria de la Edge Function. No es distribuido ni persistente y no debe considerarse protección suficiente contra fuerza bruta.
+- El limitador persistente ya está implementado mediante RPC atómico y aplica límites por combinación de IP/identificador y por identificador. Aún debe probarse bajo concurrencia en staging.
 - La tabla `aj_user_memberships`, sus restricciones reales y la relación entre `tenant_owner_id`, `user_id` y rutas históricas de Storage deben verificarse contra el esquema real de staging.
-- La migración de Storage debe probarse con los nombres de objetos existentes antes de aplicarse; una ruta antigua que no coincida con el formato esperado puede impedir reemplazar o borrar imágenes.
+- La migración de Storage debe probarse con los nombres de objetos existentes antes de aplicarse; una ruta antigua que no corresponda a un usuario activo del tenant puede impedir reemplazar o borrar imágenes.
 - La migración RLS de la rama base elimina políticas previas en nueve tablas. Se requiere exportar/revisar las políticas actuales y probar los permisos de SELECT/INSERT/UPDATE/DELETE por rol.
 - El payload de `aj_business_data` sigue siendo monolítico. Los empleados deben continuar sin acceso hasta separar módulos y datos.
-- No hay evidencia de pruebas automatizadas ni de integración ejecutadas para estos cambios.
+- No hay evidencia de pruebas automatizadas ni de integración ejecutadas para estos cambios. El rate limit, SQL y Storage siguen pendientes de validación en staging.
 - La facturación del PR #4 requiere aplicar primero la cadena de migraciones en staging y probar numeración, importes, aislamiento por tenant e impresión.
 
 ## Orden de validación recomendado
