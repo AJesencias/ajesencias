@@ -73,6 +73,9 @@ begin
     coalesce(bool_or(
       x.name is null
       or length(btrim(x.name)) = 0
+      or x.quantity is null
+      or x.unit_price is null
+      or x.line_total is null
       or x.quantity <= 0
       or x.unit_price < 0
       or x.line_total < 0
