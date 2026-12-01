@@ -94,15 +94,22 @@ Deno.serve(async (req) => {
     const actor = actorData.user;
     if (actorError || !actor) return json({ error: "Sesión inválida." }, 401, origin);
 
+    const requestedTenant = String(body.tenant_owner_id ?? "").trim();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestedTenant)) {
+      return json({ error: "Debes indicar una empresa válida." }, 400, origin);
+    }
+
+    // La autorización se resuelve dentro del tenant solicitado; nunca se toma
+    // una membresía arbitraria cuando una cuenta pertenece a más de una empresa.
     const { data: actorMembership, error: actorMembershipError } = await admin
       .from("aj_user_memberships")
       .select("tenant_owner_id, role, permissions, is_active")
       .eq("user_id", actor.id)
+      .eq("tenant_owner_id", requestedTenant)
       .eq("is_active", true)
-      .limit(1)
       .maybeSingle();
     if (actorMembershipError || !actorMembership || !["master", "admin"].includes(actorMembership.role)) {
-      return json({ error: "No tienes autorización para crear usuarios." }, 403, origin);
+      return json({ error: "No tienes autorización para administrar usuarios en esta empresa." }, 403, origin);
     }
 
     const email = String(body.email ?? "").trim().toLowerCase();
