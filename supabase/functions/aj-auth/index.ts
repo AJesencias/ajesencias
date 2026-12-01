@@ -62,7 +62,10 @@ Deno.serve(async (req) => {
     let attemptKeyHash: string;
     try {
       attemptKeyHash = await loginAttemptKey(ip, identifier);
-      if (!await checkLoginAttempt(attemptKeyHash)) {
+      const identifierKeyHash = await loginAttemptKey("identifier", identifier);
+      const ipAllowed = await checkLoginAttempt(attemptKeyHash);
+      const identifierAllowed = await checkLoginAttempt(identifierKeyHash);
+      if (!ipAllowed || !identifierAllowed) {
         return json({ error: "Demasiados intentos. Espera 10 minutos y vuelve a intentarlo." }, 429, origin);
       }
     } catch {
@@ -101,8 +104,12 @@ Deno.serve(async (req) => {
       return json({ error: "Cuenta no autorizada o suspendida." }, 403, origin);
     }
 
-    try { await checkLoginAttempt(attemptKeyHash, true); }
-    catch { return json({ error: "No se pudo completar el control de seguridad del acceso." }, 503, origin); }
+    try {
+      await checkLoginAttempt(attemptKeyHash, true);
+      await checkLoginAttempt(await loginAttemptKey("identifier", identifier), true);
+    } catch {
+      return json({ error: "No se pudo completar el control de seguridad del acceso." }, 503, origin);
+    }
     return json({ session: data.session, user: { id: data.user.id, email: data.user.email } }, 200, origin);
   }
 
