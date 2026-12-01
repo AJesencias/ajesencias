@@ -6,12 +6,28 @@ Esta rama contiene cambios de preparación. No ejecutar migraciones en producci�
 
 1. `20261130_aj_tenant_permissions.sql`
 2. `20261130_aj_storage_permissions.sql`
-3. `20261201_aj_enforce_aal2_server.sql`
-4. `20261201_aj_invoices_tenant.sql`
+3. `20261201_aj_auth_rate_limit.sql`
+4. `20261201_aj_enforce_aal2_server.sql`
+5. `20261201_aj_invoices_tenant.sql`
 
-La función `aj_has_permission` de Storage exige AAL2 después del paso 3. Las rutas de objetos conservan el prefijo `auth.uid()` para no romper las cargas actuales.
+Las funciones de autorización de tenant y Storage exigen AAL2 después del paso 4. La política Storage valida rutas de usuarios activos dentro del mismo tenant; hay que comprobar las rutas reales del bucket en staging antes de aplicarla. El RPC de rate limit es usado por la Edge Function y solo es ejecutable por `service_role`.
 
-## Matriz de pruebas
+## Pruebas de autenticación y aislamiento
+
+| Caso | Sesión / rol | Acción | Resultado esperado |
+|---|---|---|---|
+| A1 | Anónimo | Login con credenciales incorrectas | Respuesta genérica; no revela si existe el usuario |
+| A2 | Usuario válido | Superar el límite de intentos por IP/identificador | Bloqueo temporal tras el umbral configurado |
+| A3 | Usuario válido | Superar el límite por identificador desde IP distintas | Bloqueo temporal del identificador |
+| A4 | Usuario válido | Login correcto | Se reinician ambos contadores |
+| A5 | Master/Admin | Invitar empleado al tenant activo | Invitación permitida y membresía en ese tenant |
+| A6 | Usuario sin membresía en tenant solicitado | Invitar empleado indicando otro tenant | Denegado |
+| A7 | Admin | Intentar invitar otro administrador | Denegado |
+| A8 | Master | Invitar administrador | Permitido |
+| A9 | Miembro de tenant A | Modificar objeto bajo carpeta de tenant B | Denegado |
+| A10 | Master/Admin con AAL2 | Modificar imagen subida por otro miembro activo del mismo tenant | Permitido según permiso |
+
+## Matriz de pruebas de facturación
 
 | Caso | Sesión / rol | Acción | Resultado esperado |
 |---|---|---|---|
@@ -26,8 +42,9 @@ La función `aj_has_permission` de Storage exige AAL2 después del paso 3. Las r
 | 9 | Admin | Insertar total distinto de subtotal + cargo | Rechazado por trigger |
 | 10 | Admin | Insertar balance distinto de total - abono | Rechazado por constraint/trigger |
 | 11 | Admin | Actualizar o borrar factura guardada | Denegado; historial inmutable |
-| 12 | Master/Admin con AAL2 | Cargar imagen en carpeta propia | Permitido según permiso |
+| 12 | Master/Admin con AAL2 | Cargar imagen en carpeta de miembro activo del mismo tenant | Permitido según permiso |
 | 13 | Usuario sin permiso o sin AAL2 | Cargar, reemplazar o borrar imagen | Denegado |
+| 14 | Usuario autenticado de otro tenant | Leer o modificar objeto Storage AJ Esencias | Denegado |
 
 ## Pruebas funcionales de facturación
 
