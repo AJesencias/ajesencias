@@ -1298,14 +1298,15 @@
                     <div class="flex flex-wrap justify-between gap-2 items-center"><span class="text-xs font-bold uppercase tracking-wider text-gold-700">Iniciar sesión</span><button id="cloudSignOutBtn" onclick="ajCloudSignOut()" class="hidden px-3 py-2 border rounded-lg text-xs">Cerrar sesión</button></div>
                     <p id="cloudStatus" class="hidden" aria-live="polite"></p>
                     <div id="cloudAuthFields" class="grid gap-3">
-                        <p class="text-sm text-bistre/70">Acceso habitual: llave de acceso (Face ID) y Google Authenticator.</p>
-                        <div class="rounded-xl border border-gold-500/30 bg-white p-3 space-y-2">
-                          <p class="text-xs font-bold text-gold-700">Primer acceso de Jeremy · configuración inicial</p>
-                          <label class="block text-xs font-semibold">Correo electrónico<input id="ajBootstrapEmail" type="email" value="mejiajeremy2820@gmail.com" readonly autocomplete="username" class="mt-1 w-full rounded-lg border p-3 bg-beige-50 text-sm"></label>
-                          <label class="block text-xs font-semibold">Contraseña de su cuenta<input id="ajBootstrapPassword" type="password" autocomplete="current-password" placeholder="Contraseña de Supabase" class="mt-1 w-full rounded-lg border p-3 text-sm"></label>
-                          <button id="ajBootstrapSignIn" type="button" onclick="ajCloudBootstrapSignIn()" class="w-full px-4 py-3 rounded-lg border border-gold-500 text-bistre text-sm font-bold">Acceso inicial seguro</button>
-                          <p class="text-[11px] text-bistre/55">Disponible únicamente para la cuenta autorizada de Jeremy. Después de registrar su Passkey retiraremos este acceso inicial.</p>
-                        </div>
+                        <p class="text-sm text-bistre/70">Acceso de AJ Esencias protegido con contraseña, Face ID y Google Authenticator.</p>
+                        <label class="block text-xs font-semibold">Usuario o correo electrónico
+                          <input id="ajLoginIdentifier" type="text" autocomplete="username" placeholder="Ej. AJjeremy o tu correo" class="mt-1 w-full rounded-lg border p-3 text-sm">
+                        </label>
+                        <label class="block text-xs font-semibold">Contraseña
+                          <input id="ajLoginPassword" type="password" autocomplete="current-password" placeholder="Tu contraseña" class="mt-1 w-full rounded-lg border p-3 text-sm">
+                        </label>
+                        <button id="ajLoginSubmit" type="button" onclick="ajCloudPasswordSignIn()" class="w-full px-4 py-3 rounded-lg gold-gradient-bg text-white text-sm font-bold">Entrar de forma segura</button>
+                        <p class="text-[11px] text-bistre/55">Puedes iniciar con tu nombre de usuario o con el correo asociado a tu cuenta.</p>
                     </div>
                     <div id="ajPasswordRecoveryPanel" class="hidden rounded-xl border border-gold-500/40 bg-white p-4 space-y-3" role="region" aria-live="polite">
                       <h4 class="font-bold text-bistre">Crear nueva contraseña</h4>
@@ -1328,6 +1329,31 @@
                       <p id="ajMfaStatus" class="text-xs" aria-live="polite"></p>
                     </div>
                     <div id="cloudDataActions" class="hidden flex flex-wrap gap-2"><button onclick="ajCloudSave()" class="px-4 py-2 rounded-lg gold-gradient-bg text-white text-xs font-bold">Guardar datos en la nube</button><button onclick="ajCloudLoad()" class="px-4 py-2 rounded-lg border border-gold-500 text-xs font-bold">Cargar datos de la nube</button><button onclick="ajCloudCreateBackup('Respaldo manual').then(()=>alert('Respaldo creado correctamente.')).catch(e=>alert('No se pudo crear el respaldo: '+e.message))" class="px-4 py-2 rounded-lg border border-gold-500 text-xs font-bold">Crear respaldo ahora</button><button onclick="ajCloudShowBackups()" class="px-4 py-2 rounded-lg border border-beige-300 text-xs">Ver respaldos</button><button onclick="ajCloudShowActivity()" class="px-4 py-2 rounded-lg border border-beige-300 text-xs">Historial de actividad</button></div>
+                    <div id="ajUserAdminPanel" class="hidden mt-5 rounded-xl border border-gold-500/30 bg-white p-4 space-y-3">
+                      <div><h4 class="font-bold text-bistre">Administración de usuarios</h4><p class="text-xs text-bistre/60">Invita personal y asigna permisos. Importante: los empleados no podrán abrir todavía los módulos del sistema hasta separar el respaldo comercial consolidado; no se les dará acceso a información ajena a sus permisos.</p></div>
+                      <div class="grid sm:grid-cols-2 gap-3">
+                        <label class="text-xs font-semibold">Nombre completo<input id="ajNewUserName" maxlength="80" class="mt-1 w-full rounded-lg border p-3" placeholder="Nombre del empleado"></label>
+                        <label class="text-xs font-semibold">Correo electrónico<input id="ajNewUserEmail" type="email" autocomplete="email" class="mt-1 w-full rounded-lg border p-3" placeholder="empleado@correo.com"></label>
+                        <label class="text-xs font-semibold">Nombre de usuario<input id="ajNewUsername" maxlength="30" autocomplete="off" class="mt-1 w-full rounded-lg border p-3" placeholder="usuario01"></label>
+                        <label class="text-xs font-semibold">Rol<select id="ajNewUserRole" class="mt-1 w-full rounded-lg border p-3"><option value="employee">Empleado</option><option value="admin">Administrador (solo master)</option></select></label>
+                      </div>
+                      <div class="grid sm:grid-cols-2 gap-2 text-xs">
+                        <label><input type="checkbox" class="aj-new-permission" value="dashboard.view" checked> Ver panel principal</label>
+                        <label><input type="checkbox" class="aj-new-permission" value="catalog.view" checked> Consultar catálogo</label>
+                        <label><input type="checkbox" class="aj-new-permission" value="sales.view"> Consultar ventas</label>
+                        <label><input type="checkbox" class="aj-new-permission" value="sales.create"> Registrar ventas</label>
+                        <label><input type="checkbox" class="aj-new-permission" value="sales.edit"> Modificar o anular ventas</label>
+                        <label><input type="checkbox" class="aj-new-permission" value="receivables.view"> Consultar cuentas por cobrar</label>
+                        <label><input type="checkbox" class="aj-new-permission" value="inventory.view"> Consultar inventario</label>
+                        <label><input type="checkbox" class="aj-new-permission" value="products.manage"> Administrar productos</label>
+                        <label><input type="checkbox" class="aj-new-permission" value="expenses.view"> Consultar gastos</label>
+                        <label><input type="checkbox" class="aj-new-permission" value="expenses.manage"> Registrar y modificar gastos</label>
+                        <label><input type="checkbox" class="aj-new-permission" value="reports.financial"> Informes financieros</label>
+                        <label><input type="checkbox" class="aj-new-permission" value="activity.view"> Historial de actividad</label>
+                      </div>
+                      <button type="button" onclick="ajInviteUser()" class="px-4 py-3 rounded-lg gold-gradient-bg text-white text-xs font-bold">Enviar invitación</button>
+                      <p id="ajUserAdminStatus" class="text-xs" aria-live="polite"></p>
+                    </div>
                     <div id="cloudBackupsPanel" class="hidden text-xs space-y-2"></div>
                     <div id="cloudActivityPanel" class="hidden text-xs space-y-2"></div>
                 </div>
@@ -3341,7 +3367,7 @@
 
         const AJ_SUPABASE_URL = 'https://egkqaymaqednmweaqbaz.supabase.co';
         const AJ_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_zEE8izXWpR3xafes53pjMQ_dP0LQD9k';
-        let ajSupabase = null, ajCloudUser = null;
+        let ajSupabase = null, ajCloudUser = null, ajTenantOwnerId = null, ajMembership = null;
         let ajMfaPendingUser = null, ajMfaPendingFactorId = null, ajMfaMode = null, ajMfaVerified = false;
         // Bloqueo automático de la administración tras 60 segundos sin actividad.
         const AJ_IDLE_LIMIT_MS = 60 * 1000;
@@ -3393,13 +3419,40 @@
                 else ajScheduleIdleLock();
             }
         });
-        // Lista de administradores autorizados. La misma lista debe existir en RLS de Supabase.
-        const AJ_ADMIN_EMAILS = new Set([
-            'ambardilone06@gmail.com',
-            'mejiajeremy2820@gmail.com'
-        ]);
         function ajCloudIsAllowedUser(user) {
-            return !!user && AJ_ADMIN_EMAILS.has(String(user.email || '').trim().toLowerCase());
+            return !!user && !!ajMembership && ajMembership.is_active === true &&
+                String(ajMembership.user_id || user.id) === String(user.id);
+        }
+        async function ajLoadMyMembership(user) {
+            const { data, error } = await ajSupabase.rpc('aj_get_my_membership');
+            if (error) throw error;
+            const membership = Array.isArray(data) ? data[0] : data;
+            if (!membership || membership.is_active !== true) throw new Error('Tu cuenta no tiene una membresía activa en AJ Esencias.');
+            ajMembership = { ...membership, user_id: user.id };
+            ajTenantOwnerId = membership.tenant_owner_id;
+            return ajMembership;
+        }
+        async function ajCloudPasswordSignIn() {
+            const identifier = (document.getElementById('ajLoginIdentifier')?.value || '').trim();
+            const password = document.getElementById('ajLoginPassword')?.value || '';
+            const button = document.getElementById('ajLoginSubmit');
+            if (!identifier || !password) return ajCloudSetStatus('Escribe tu usuario/correo y contraseña.', true);
+            button.disabled = true;
+            try {
+                const { data, error } = await ajSupabase.functions.invoke('aj-auth', {
+                    body: { action: 'login', identifier, password }
+                });
+                if (error) throw error;
+                if (!data?.session?.access_token || !data?.session?.refresh_token) throw new Error('El servidor no devolvió una sesión válida.');
+                const { data: sessionData, error: sessionError } = await ajSupabase.auth.setSession(data.session);
+                if (sessionError) throw sessionError;
+                document.getElementById('ajLoginPassword').value = '';
+                await ajLoadMyMembership(sessionData.user || data.user);
+                await ajMfaGate(sessionData.user || data.user);
+            } catch (e) {
+                ajMembership = null; ajTenantOwnerId = null;
+                ajCloudSetStatus('No se pudo iniciar sesión: ' + (e?.message || 'verifica tus credenciales.'), true);
+            } finally { button.disabled = false; }
         }
         async function ajCloudRegisterPasskey() {
             if (!ajCloudIsAllowedUser(ajCloudUser)) return ajCloudSetStatus('Esta cuenta no está autorizada para administrar AJ Esencias.', true);
@@ -3424,7 +3477,9 @@
             document.getElementById('ajMfaCode').value='';
         }
         async function ajMfaGate(user) {
-            if(!user||!ajCloudIsAllowedUser(user)) throw new Error('Cuenta no autorizada.');
+            if(!user) throw new Error('Cuenta no autorizada.');
+            if (!ajMembership || !ajTenantOwnerId) await ajLoadMyMembership(user);
+            if(!ajCloudIsAllowedUser(user)) throw new Error('Cuenta no autorizada.');
             ajMfaPendingUser=user; ajMfaVerified=false; ajCloudRefreshUI(null);
             const {data:factors,error}=await ajSupabase.auth.mfa.listFactors(); if(error) throw error;
             const verified=(factors?.totp||[]).find(f=>f.status==='verified');
@@ -3443,7 +3498,7 @@
         async function ajMfaAfterVerified(user) {
             ajMfaVerified=true;ajMfaPendingUser=null;document.getElementById('ajMfaPanel')?.classList.add('hidden');
             ajCloudRefreshUI(user);
-            const {data,error}=await ajSupabase.from('aj_business_data').select('payload,updated_at').eq('owner_id',user.id).maybeSingle();if(error)throw error;
+            const {data,error}=await ajSupabase.from('aj_business_data').select('payload,updated_at').eq('owner_id',ajTenantOwnerId).maybeSingle();if(error)throw error;
             if(data?.payload){ajCloudApplyPayload(data.payload,data.updated_at);await ajPublishPublicCatalog();}
             await ajCloudRefreshBackupClock();await ajCloudSubscribe();
         }
@@ -3510,7 +3565,8 @@
             try {
                 const { data, error } = await ajSupabase.auth.signInWithPassword({ email, password });
                 if (error) throw error;
-                if (!ajCloudIsAllowedUser(data.user) || String(data.user?.email || '').trim().toLowerCase() !== 'mejiajeremy2820@gmail.com') {
+                await ajLoadMyMembership(data.user);
+                if (!ajCloudIsAllowedUser(data.user)) {
                     await ajSupabase.auth.signOut();
                     throw new Error('La cuenta no está autorizada para este acceso inicial.');
                 }
@@ -3525,6 +3581,7 @@
         async function ajCloudSignInPasskey() {
             try{
                 const {data,error}=await ajSupabase.auth.signInWithPasskey();if(error)throw error;
+                await ajLoadMyMembership(data.user);
                 if(!ajCloudIsAllowedUser(data.user)){await ajSupabase.auth.signOut();return ajCloudSetStatus('Cuenta no autorizada.',true);}
                 await ajMfaGate(data.user);
             }catch(e){ajCloudSetStatus('No se pudo completar el acceso con Passkey: '+e.message,true);}
@@ -3603,7 +3660,7 @@
         async function ajPublishPublicCatalog() {
             if (!ajSupabase || !ajCloudUser || !ajCloudIsAllowedUser(ajCloudUser)) return false;
             const safeRows = products.map(ajSanitizePublicProduct).filter(p => p.id && p.name).map(p => ({
-                product_id: p.id, owner_id: ajCloudUser.id, category: p.category,
+                product_id: p.id, owner_id: ajTenantOwnerId, category: p.category,
                 name: p.name, price: p.price, image_url: p.image, image_gallery: p.images || [], image_rotation: p.imageRotation || 0, is_active: true,
                 updated_at: new Date().toISOString()
             }));
@@ -3612,13 +3669,13 @@
                 if (upsertError) { console.warn('No se pudo publicar el catálogo seguro:', upsertError.message); return false; }
             }
             const { data: currentRows, error: readError } = await ajSupabase.from('aj_public_catalog')
-                .select('product_id').eq('owner_id', ajCloudUser.id);
+                .select('product_id').eq('owner_id', ajTenantOwnerId);
             if (!readError && currentRows) {
                 const keep = new Set(safeRows.map(row => row.product_id));
                 const stale = currentRows.map(row => row.product_id).filter(id => !keep.has(id));
                 if (stale.length) {
                     const { error: deleteError } = await ajSupabase.from('aj_public_catalog')
-                        .delete().eq('owner_id', ajCloudUser.id).in('product_id', stale);
+                        .delete().eq('owner_id', ajTenantOwnerId).in('product_id', stale);
                     if (deleteError) console.warn('No se pudieron retirar productos antiguos del catálogo:', deleteError.message);
                 }
             }
@@ -3631,7 +3688,10 @@
 
         function ajCloudRefreshUI(user) {
             ajCloudUser = user || null;
+            if (!ajCloudUser) { ajMembership = null; ajTenantOwnerId = null; }
             const logged = !!ajCloudUser;
+            const userAdminPanel = document.getElementById('ajUserAdminPanel');
+            if (userAdminPanel) userAdminPanel.classList.toggle('hidden', !logged || !['master','admin'].includes(ajMembership?.role));
             if (logged) { if (!ajLastActivityAt) ajLastActivityAt = Date.now(); ajScheduleIdleLock(); }
             else {
                 ajStopIdleLock();
@@ -3872,7 +3932,7 @@
         async function ajCloudRecordActivity(action, entityType, entityId, details = {}) {
             if (!ajSupabase || !ajCloudUser) return;
             const { error } = await ajSupabase.from('aj_activity_log').insert({
-                owner_id: ajCloudUser.id, action, entity_type: entityType,
+                owner_id: ajTenantOwnerId, action, entity_type: entityType,
                 entity_id: entityId || null, details
             });
             if (error) console.warn('No se pudo registrar la actividad:', error.message);
@@ -3881,7 +3941,7 @@
         async function ajCloudRefreshBackupClock() {
             if (!ajSupabase || !ajCloudUser) return;
             const { data, error } = await ajSupabase.from('aj_business_backups')
-                .select('created_at').eq('owner_id', ajCloudUser.id)
+                .select('created_at').eq('owner_id', ajTenantOwnerId)
                 .order('created_at', { ascending: false }).limit(1);
             if (!error && data && data.length) ajCloudLastBackupAt = new Date(data[0].created_at).getTime();
         }
@@ -3889,15 +3949,15 @@
         async function ajCloudCreateBackup(label = 'Respaldo automático') {
             if (!ajSupabase || !ajCloudUser) throw new Error('Inicia sesión en AJ Esencias Cloud.');
             const { error } = await ajSupabase.from('aj_business_backups').insert({
-                owner_id: ajCloudUser.id, payload: ajCloudSnapshot(), label
+                owner_id: ajTenantOwnerId, payload: ajCloudSnapshot(), label
             });
             if (error) throw error;
             ajCloudLastBackupAt = Date.now();
             const { data: oldRows, error: listError } = await ajSupabase.from('aj_business_backups')
-                .select('id').eq('owner_id', ajCloudUser.id).order('created_at', { ascending: false }).range(30, 500);
+                .select('id').eq('owner_id', ajTenantOwnerId).order('created_at', { ascending: false }).range(30, 500);
             if (!listError && oldRows && oldRows.length) {
                 const { error: deleteError } = await ajSupabase.from('aj_business_backups')
-                    .delete().eq('owner_id', ajCloudUser.id).in('id', oldRows.map(row => row.id));
+                    .delete().eq('owner_id', ajTenantOwnerId).in('id', oldRows.map(row => row.id));
                 if (deleteError) console.warn('No se pudieron depurar respaldos antiguos:', deleteError.message);
             }
             await ajCloudRecordActivity('respaldo_creado', 'respaldo', null, { label });
@@ -3910,7 +3970,7 @@
             panel.classList.remove('hidden');
             panel.innerHTML = '<p>Cargando respaldos…</p>';
             const { data, error } = await ajSupabase.from('aj_business_backups')
-                .select('id,label,created_at').eq('owner_id', ajCloudUser.id)
+                .select('id,label,created_at').eq('owner_id', ajTenantOwnerId)
                 .order('created_at', { ascending: false }).limit(10);
             if (error) { panel.innerHTML = '<p class="text-red-600">No se pudieron consultar los respaldos. Ejecuta primero la configuración SQL de AJ Esencias.</p>'; return; }
             panel.innerHTML = '<h4 class="font-bold">Respaldos disponibles</h4>' +
@@ -3921,7 +3981,7 @@
         async function ajCloudRestoreBackup(backupId) {
             if (!confirm('Esto reemplazará los datos actuales por el respaldo seleccionado. ¿Deseas continuar?')) return;
             const { data, error } = await ajSupabase.from('aj_business_backups').select('payload')
-                .eq('owner_id', ajCloudUser.id).eq('id', backupId).single();
+                .eq('owner_id', ajTenantOwnerId).eq('id', backupId).single();
             if (error || !data) return alert('No se pudo leer el respaldo: ' + (error?.message || 'No encontrado'));
             ajCloudApplyPayload(data.payload);
             const synced = await ajCloudWrite(false);
@@ -3936,7 +3996,7 @@
             panel.classList.remove('hidden');
             panel.innerHTML = '<p>Cargando actividad…</p>';
             const { data, error } = await ajSupabase.from('aj_activity_log').select('action,entity_type,entity_id,details,created_at')
-                .eq('owner_id', ajCloudUser.id).order('created_at', { ascending: false }).limit(25);
+                .eq('owner_id', ajTenantOwnerId).order('created_at', { ascending: false }).limit(25);
             if (error) { panel.innerHTML = '<p class="text-red-600">No se pudo consultar el historial. Ejecuta primero la configuración SQL.</p>'; return; }
             panel.innerHTML = '<h4 class="font-bold">Actividad reciente</h4>' +
                 (data || []).map(row => '<div class="border-b py-2"><strong>' + safeText(row.action) + '</strong> · ' + safeText(row.details?.product_name || row.entity_type) + '<br><span class="text-gray-500">' + new Date(row.created_at).toLocaleString('es-DO') + '</span></div>').join('') ||
@@ -3946,7 +4006,7 @@
         async function ajCloudArchiveProductImage(product, imageUrl, action) {
             if (!ajSupabase || !ajCloudUser || !imageUrl) return;
             const { error } = await ajSupabase.from('aj_product_image_history').insert({
-                owner_id: ajCloudUser.id, product_id: String(product.id),
+                owner_id: ajTenantOwnerId, product_id: String(product.id),
                 product_name: product.name, image_url: imageUrl, action
             });
             if (error) throw new Error('No se pudo archivar la fotografía anterior. Ejecuta primero la configuración SQL: ' + error.message);
@@ -3959,7 +4019,7 @@
             panel.classList.remove('hidden');
             panel.innerHTML = '<p>Cargando historial…</p>';
             const { data, error } = await ajSupabase.from('aj_product_image_history').select('id,image_url,action,created_at')
-                .eq('owner_id', ajCloudUser.id).eq('product_id', String(productId))
+                .eq('owner_id', ajTenantOwnerId).eq('product_id', String(productId))
                 .order('created_at', { ascending: false }).limit(20);
             if (error) { panel.innerHTML = '<p class="text-red-600">No se pudo cargar el historial. Ejecuta primero la configuración SQL.</p>'; return; }
             panel.innerHTML = (data || []).map(row => '<div class="flex items-center gap-2 border rounded-lg p-2"><img src="' + safeText(row.image_url) + '" alt="" class="w-12 h-12 object-cover rounded"><span class="flex-1">' + safeText(row.action) + '<br><span class="text-gray-500">' + new Date(row.created_at).toLocaleString('es-DO') + '</span></span><button class="text-gold-700 underline font-bold" onclick="restoreProductImageHistory(\'' + row.id + '\')">Recuperar</button></div>').join('') || '<p>No hay fotografías anteriores archivadas.</p>';
@@ -3970,7 +4030,7 @@
             const product = products.find(p => String(p.id) === String(productId));
             if (!product || !confirm('¿Recuperar esta fotografía para ' + product.name + '?')) return;
             const { data, error } = await ajSupabase.from('aj_product_image_history').select('image_url')
-                .eq('owner_id', ajCloudUser.id).eq('id', historyId).single();
+                .eq('owner_id', ajTenantOwnerId).eq('id', historyId).single();
             if (error || !data) return alert('No se pudo recuperar la fotografía: ' + (error?.message || 'No encontrada'));
             if (product.image && product.image.startsWith('http') && product.image !== data.image_url) {
                 await ajCloudArchiveProductImage(product, product.image, 'reemplazada');
@@ -3989,6 +4049,34 @@
         let ajCloudApplyingRemote = false;
         let ajCloudChannel = null;
         let ajCloudLastUpdatedAt = null;
+
+        async function ajInviteUser() {
+            const status = document.getElementById('ajUserAdminStatus');
+            const name = (document.getElementById('ajNewUserName')?.value || '').trim();
+            const email = (document.getElementById('ajNewUserEmail')?.value || '').trim().toLowerCase();
+            const username = (document.getElementById('ajNewUsername')?.value || '').trim().toLowerCase();
+            const role = document.getElementById('ajNewUserRole')?.value || 'employee';
+            if (!ajSupabase || !ajCloudUser || !ajMembership) { if(status) status.textContent='Inicia sesión para administrar usuarios.'; return; }
+            if (!name || !email || !/^[a-z0-9_]{3,30}$/.test(username)) { if(status) status.textContent='Completa el nombre, correo y usuario (3 a 30 caracteres: letras, números o guion bajo).'; return; }
+            if (role === 'admin' && ajMembership.role !== 'master') { if(status) status.textContent='Solo el usuario master puede crear administradores.'; return; }
+            const permissions = {};
+            document.querySelectorAll('.aj-new-permission:checked').forEach(el => permissions[el.value] = true);
+            try {
+                const { data: { session }, error: sessionError } = await ajSupabase.auth.getSession();
+                if (sessionError || !session?.access_token) throw new Error('No se pudo validar la sesión actual.');
+                const { data, error } = await ajSupabase.functions.invoke('aj-auth', {
+                    body: { action: 'invite-user', tenant_owner_id: ajTenantOwnerId, email, username, role, permissions, full_name: name },
+                    headers: { Authorization: 'Bearer ' + session.access_token }
+                });
+                if (error) throw error;
+                if (!data?.ok) throw new Error(data?.error || 'No se pudo enviar la invitación.');
+                if (status) status.textContent = 'Invitación enviada a ' + email + '. Usuario: ' + username + '.';
+                ['ajNewUserName','ajNewUserEmail','ajNewUsername'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
+                document.querySelectorAll('.aj-new-permission').forEach(el => { el.checked = ['dashboard.view','catalog.view'].includes(el.value); });
+            } catch (error) {
+                if (status) status.textContent = 'No se pudo crear el usuario: ' + (error?.message || 'error inesperado.');
+            }
+        }
         let ajCloudWriteInProgress = false;
         let ajCloudWriteQueued = false;
 
@@ -3998,7 +4086,7 @@
             ajCloudWriteInProgress = true;
             const stamp = new Date().toISOString();
             const { error } = await ajSupabase.from('aj_business_data').upsert(
-                { owner_id: ajCloudUser.id, payload: ajCloudSnapshot(), updated_at: stamp },
+                { owner_id: ajTenantOwnerId, payload: ajCloudSnapshot(), updated_at: stamp },
                 { onConflict: 'owner_id' }
             );
             ajCloudWriteInProgress = false;
@@ -4034,7 +4122,7 @@
         async function ajCloudLoad() {
             if (!ajCloudUser) return alert('Inicia sesión primero.');
             if (!confirm('Esto reemplazará los datos actuales de este navegador por el respaldo de la nube. Descarga antes un respaldo local. ¿Continuar?')) return;
-            const { data, error } = await ajSupabase.from('aj_business_data').select('payload,updated_at').eq('owner_id', ajCloudUser.id).maybeSingle();
+            const { data, error } = await ajSupabase.from('aj_business_data').select('payload,updated_at').eq('owner_id', ajTenantOwnerId).maybeSingle();
             if (error) return ajCloudSetStatus('No se pudo cargar: ' + error.message, true);
             if (!data || !data.payload) return ajCloudSetStatus('Todavía no existe un respaldo. Guarda los datos en la nube primero.');
             ajCloudApplyPayload(data.payload, data.updated_at);
@@ -4044,7 +4132,7 @@
             if (!ajSupabase || !ajCloudUser) return;
             if (ajCloudChannel) await ajSupabase.removeChannel(ajCloudChannel);
             ajCloudChannel = ajSupabase.channel('aj-business-live-' + ajCloudUser.id)
-                .on('postgres_changes', { event: '*', schema: 'public', table: 'aj_business_data', filter: 'owner_id=eq.' + ajCloudUser.id }, payload => {
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'aj_business_data', filter: 'owner_id=eq.' + ajTenantOwnerId }, payload => {
                     if (!payload.new || !payload.new.payload) return;
                     const incomingStamp = payload.new.updated_at;
                     if (incomingStamp && incomingStamp === ajCloudLastUpdatedAt) return;
@@ -4067,7 +4155,10 @@
             const recoveryHash = new URLSearchParams((window.location.hash || '').replace(/^#/, ''));
             if (recoveryHash.get('type') === 'recovery') ajShowPasswordRecovery();
             const { data: { session } } = await ajSupabase.auth.getSession();
-            if (session && !ajCloudIsAllowedUser(session.user)) await ajSupabase.auth.signOut();
+            if (session) {
+                try { await ajLoadMyMembership(session.user); }
+                catch (_) { await ajSupabase.auth.signOut(); }
+            }
             const { data: { session: validSession } } = await ajSupabase.auth.getSession();
             ajCloudRefreshUI(null);
             if (!validSession) await ajLoadPublicCatalog();
@@ -4075,13 +4166,16 @@
             ajSupabase.auth.onAuthStateChange(async (event,currentSession)=>{
                 if(event === 'PASSWORD_RECOVERY') { ajShowPasswordRecovery(); return; }
                 if(ajPasswordRecoveryMode) return;
-                if(currentSession&&!ajCloudIsAllowedUser(currentSession.user)){await ajSupabase.auth.signOut();return;}
+                if(currentSession){
+                    try { if (!ajMembership || ajMembership.user_id !== currentSession.user.id) await ajLoadMyMembership(currentSession.user); }
+                    catch (_) { await ajSupabase.auth.signOut(); return; }
+                }
                 if(currentSession){
                     const {data:aal}=await ajSupabase.auth.mfa.getAuthenticatorAssuranceLevel();
                     if(aal?.currentLevel==='aal2'){if(!ajMfaVerified||!ajCloudUser)await ajMfaAfterVerified(currentSession.user);}
                     else if(!ajMfaPendingUser)await ajMfaGate(currentSession.user);
                 }else{
-                    ajMfaVerified=false;ajMfaPendingUser=null;ajCloudRefreshUI(null);
+                    ajMfaVerified=false;ajMfaPendingUser=null;ajMembership=null;ajTenantOwnerId=null;ajCloudRefreshUI(null);
                     document.getElementById('ajMfaPanel')?.classList.add('hidden');
                     if(ajCloudChannel){await ajSupabase.removeChannel(ajCloudChannel);ajCloudChannel=null;}
                     await ajLoadPublicCatalog();
