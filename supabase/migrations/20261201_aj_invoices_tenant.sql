@@ -56,5 +56,55 @@ with check (
 revoke all on public.aj_invoices from anon;
 revoke all on public.aj_invoices from authenticated;
 grant select, insert on public.aj_invoices to authenticated;
+grant usage, select on sequence public.aj_invoices_invoice_number_seq to authenticated;
+
+-- Recalcula y valida las líneas en el servidor; nunca confía en totales del navegador.
+create or replace function public.aj_validate_invoice_amounts()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+declare
+  v_subtotal numeric(12,2);
+  v_invalid boolean;
+begin
+  select
+    coalesce(sum(x.line_total), 0),
+    coalesce(bool_or(
+      x.name is null
+      or length(btrim(x.name)) = 0
+      or x.quantity <= 0
+      or x.unit_price < 0
+      or x.line_total < 0
+      or round(x.quantity * x.unit_price, 2) <> x.line_total
+    ), false)
+  into v_subtotal, v_invalid
+  from jsonb_to_recordset(new.items)
+    as x(name text, quantity numeric, unit_price numeric, line_total numeric);
+
+  if v_invalid then
+    raise exception 'Las líneas de la factura contienen cantidades o importes inválidos';
+  end if;
+
+  if round(v_subtotal, 2) <> new.subtotal then
+    raise exception 'El subtotal no coincide con el detalle de productos';
+  end if;
+
+  if round(new.subtotal + new.addon_amount, 2) <> new.total then
+    raise exception 'El total no coincide con subtotal más cargos adicionales';
+  end if;
+
+  if round(new.total - new.amount_paid, 2) <> new.balance_due then
+    raise exception 'El balance pendiente no coincide con el total menos el abono';
+  end if;
+
+  return new;
+end;
+$;
+
+drop trigger if exists aj_invoices_validate_amounts on public.aj_invoices;
+create trigger aj_invoices_validate_amounts
+before insert on public.aj_invoices
+for each row execute function public.aj_validate_invoice_amounts();
 
 -- Sin políticas UPDATE/DELETE: el historial emitido permanece inmutable.
