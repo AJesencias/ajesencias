@@ -5,7 +5,8 @@ Esta rama **no está desplegada en producción**. No ejecutar la migración ni p
 ## Archivos incluidos
 
 - `supabase/migrations/20261130_aj_tenant_permissions.sql`: políticas RLS por tenant y permisos.
-- `supabase/migrations/20261130_aj_storage_permissions.sql`: permisos de carga, modificación y eliminación de imágenes según membresía y permiso.
+- `supabase/migrations/20261130_aj_storage_permissions.sql`: permisos tenant-aware de carga, modificación y eliminación de imágenes.
+- `supabase/migrations/20261201_aj_auth_rate_limit.sql`: limitador persistente y atómico de intentos de acceso.
 - `supabase/functions/aj-auth/index.ts`: acciones `login` (correo o username) e `invite-user`.
 - `supabase/config.toml`: desactiva la verificación JWT automática solo para `aj-auth`; la acción de invitación valida manualmente el Bearer token con Auth Admin.
 
@@ -74,6 +75,7 @@ El usuario recibe una invitación por correo. La Edge Function valida la sesión
 ## Endurecimiento adicional en rama de revisión
 
 - Las invitaciones ahora exigen `tenant_owner_id` explícito y verifican la membresía activa del invitador dentro de ese tenant; no seleccionan una membresía arbitraria.
+- El login usa un contador persistente/atómico en PostgreSQL; solo se almacenan hashes SHA-256 de IP + identificador y el RPC es ejecutable por `service_role`.
 - El frontend envía el tenant activo al solicitar una invitación.
 - Las escrituras de Storage pasan por una función tenant-aware, requieren AAL2 y permiten rutas de carga pertenecientes a miembros activos del mismo tenant. Se conserva el permiso `offers.manage` además de `products.manage`.
 - Estos cambios aún requieren pruebas SQL y de integración en staging; no se han desplegado.
@@ -95,7 +97,7 @@ El usuario recibe una invitación por correo. La Edge Function valida la sesión
 - Refactorizar el payload monolítico por módulos antes de ofrecer permisos granulares reales a empleados. El panel de invitación deja claro que los empleados no tendrán acceso operativo al payload consolidado hasta completar esa separación.
 - Integrar y validar la visibilidad de acciones según rol/permisos; la seguridad real debe seguir en RLS.
 - Añadir pruebas automatizadas: miembro inactivo, usuario externo, employee sin permiso, employee con permiso, admin, master, tenant manipulado, catálogo público y acceso a Storage.
-- Sustituir el limitador de intentos en memoria de `aj-auth` por un limitador persistente y atómico (la variable `Map` no protege entre instancias/reinicios de Edge Functions).
+- Probar el limitador persistente con intentos concurrentes, bloqueo al superar el umbral y reinicio tras ventana/correcto acceso.
 - Verificar la política Storage corregida en staging con rutas históricas reales de imágenes antes de producción.
 - Confirmar que el flujo MFA exige AAL2 antes de cargar datos privados.
 - [x] Preparar una migración de Storage que elimina políticas previas específicas del bucket y exige membresía activa con `products.manage` u `offers.manage` para escribir; las imágenes siguen siendo públicas para lectura.
