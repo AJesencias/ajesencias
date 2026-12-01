@@ -12,33 +12,31 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $storage$
   select
     auth.uid() is not null
     and coalesce(auth.jwt() ->> 'aal', '') = 'aal2'
     and exists (
       select 1
       from public.aj_user_memberships actor
-      join public.aj_user_memberships uploader
-        on uploader.tenant_owner_id = actor.tenant_owner_id
-       and uploader.is_active is true
-       and uploader.user_id::text = (storage.foldername(p_object_name))[1]
       where actor.user_id = auth.uid()
         and actor.is_active is true
-        and (
-          (storage.foldername(p_object_name))[1] = actor.tenant_owner_id::text
-          or uploader.user_id is not null
+        and exists (
+          select 1
+          from public.aj_user_memberships uploader
+          where uploader.tenant_owner_id = actor.tenant_owner_id
+            and uploader.is_active is true
+            and uploader.user_id::text = (storage.foldername(p_object_name))[1]
         )
         and (
           actor.role in ('master', 'admin')
           or (
-            p_permission is not null
-            and coalesce(actor.permissions ->> p_permission, 'false') = 'true'
+            coalesce(actor.permissions ->> p_permission, 'false') = 'true'
+            or coalesce(actor.permissions ->> 'offers.manage', 'false') = 'true'
           )
         )
     );
-$;
-
+$storage$;
 revoke all on function public.aj_can_manage_storage_object(text, text) from public;
 revoke all on function public.aj_can_manage_storage_object(text, text) from anon;
 grant execute on function public.aj_can_manage_storage_object(text, text) to authenticated;
