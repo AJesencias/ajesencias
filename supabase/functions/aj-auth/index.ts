@@ -42,6 +42,20 @@ function normalizeUsername(value: unknown) {
   return String(value ?? "").trim().toLowerCase();
 }
 
+// admin.auth.getUser(token) valida primero la firma y vigencia del JWT.
+// Después comprobamos el claim AAL firmado para exigir MFA también en servidor.
+function hasVerifiedAal2(token: string) {
+  try {
+    const payload = token.split(".")[1];
+    if (!payload) return false;
+    const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const claims = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "=")));
+    return claims.aal === "aal2";
+  } catch {
+    return false;
+  }
+}
+
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin");
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(origin) });
@@ -121,6 +135,9 @@ Deno.serve(async (req) => {
     const { data: actorData, error: actorError } = await admin.auth.getUser(token);
     const actor = actorData.user;
     if (actorError || !actor) return json({ error: "Sesión inválida." }, 401, origin);
+    if (!hasVerifiedAal2(token)) {
+      return json({ error: "Debes completar la verificación en dos pasos antes de administrar usuarios." }, 403, origin);
+    }
 
     const requestedTenant = String(body.tenant_owner_id ?? "").trim();
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestedTenant)) {
