@@ -4,9 +4,25 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ALLOWED_ORIGINS = (Deno.env.get("AJ_ALLOWED_ORIGINS") ?? "").split(",").map(v => v.trim()).filter(Boolean);
-const attempts = new Map<string, { count: number; resetAt: number }>();
 const LOGIN_LIMIT = 8;
-const LOGIN_WINDOW_MS = 10 * 60 * 1000;
+const LOGIN_WINDOW_SECONDS = 10 * 60;
+
+async function loginAttemptKey(ip: string, identifier: string) {
+  const raw = new TextEncoder().encode(ip + ":" + identifier.trim().toLowerCase());
+  const digest = await crypto.subtle.digest("SHA-256", raw);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function checkLoginAttempt(keyHash: string, reset = false) {
+  const { data, error } = await admin.rpc("aj_auth_rate_limit", {
+    p_key_hash: keyHash,
+    p_max_attempts: LOGIN_LIMIT,
+    p_window_seconds: LOGIN_WINDOW_SECONDS,
+    p_reset: reset,
+  });
+  if (error) throw error;
+  return data === true;
+}
 
 const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 const anon = createClient(SUPABASE_URL, ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -41,14 +57,18 @@ Deno.serve(async (req) => {
   // exclusivamente en servidor; nunca se expone el correo por una consulta pública.
   if (action === "login") {
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-    const key = ip + ":" + String(body.identifier ?? "").trim().toLowerCase();
-    const now = Date.now();
-    const current = attempts.get(key);
-    if (current && current.resetAt > now && current.count >= LOGIN_LIMIT) return json({ error: "Demasiados intentos. Espera 10 minutos y vuelve a intentarlo." }, 429, origin);
-    if (!current || current.resetAt <= now) attempts.set(key, { count: 1, resetAt: now + LOGIN_WINDOW_MS });
-    else current.count += 1;
     const identifier = String(body.identifier ?? "").trim();
     const password = String(body.password ?? "");
+    let attemptKeyHash: string;
+    try {
+      attemptKeyHash = await loginAttemptKey(ip, identifier);
+      if (!await checkLoginAttempt(attemptKeyHash)) {
+        return json({ error: "Demasiados intentos. Espera 10 minutos y vuelve a intentarlo." }, 429, origin);
+      }
+    } catch {
+      // Fallar cerrado si el limitador persistente no está disponible.
+      return json({ error: "El servicio de autenticación no está disponible temporalmente." }, 503, origin);
+    }
     if (!identifier || !password || password.length > 256) return json({ error: "Credenciales inválidas." }, 400, origin);
 
     let email = identifier.toLowerCase();
@@ -81,7 +101,8 @@ Deno.serve(async (req) => {
       return json({ error: "Cuenta no autorizada o suspendida." }, 403, origin);
     }
 
-    attempts.delete(key);
+    try { await checkLoginAttempt(attemptKeyHash, true); }
+    catch { return json({ error: "No se pudo completar el control de seguridad del acceso." }, 503, origin); }
     return json({ session: data.session, user: { id: data.user.id, email: data.user.email } }, 200, origin);
   }
 
