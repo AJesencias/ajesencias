@@ -71,6 +71,13 @@ Header: `Authorization: Bearer <access_token>`
 
 El usuario recibe una invitación por correo. La Edge Function valida la sesión, la membresía activa y la jerarquía de roles. Solo el master puede invitar otro admin; admin solo puede invitar empleados.
 
+## Endurecimiento adicional en rama de revisión
+
+- Las invitaciones ahora exigen `tenant_owner_id` explícito y verifican la membresía activa del invitador dentro de ese tenant; no seleccionan una membresía arbitraria.
+- El frontend envía el tenant activo al solicitar una invitación.
+- Las escrituras de Storage pasan por una función tenant-aware, requieren AAL2 y permiten rutas de carga pertenecientes a miembros activos del mismo tenant. Se conserva el permiso `offers.manage` además de `products.manage`.
+- Estos cambios aún requieren pruebas SQL y de integración en staging; no se han desplegado.
+
 ## Avances en la rama
 
 - [x] Formulario de inicio por usuario/correo y contraseña.
@@ -87,7 +94,9 @@ El usuario recibe una invitación por correo. La Edge Function valida la sesión
 - Mantener `aj_business_data` restringida a master/admin mientras el payload sea un JSON único; no habilitarla a empleados, porque contiene varios módulos.
 - Refactorizar el payload monolítico por módulos antes de ofrecer permisos granulares reales a empleados. El panel de invitación deja claro que los empleados no tendrán acceso operativo al payload consolidado hasta completar esa separación.
 - Integrar y validar la visibilidad de acciones según rol/permisos; la seguridad real debe seguir en RLS.
-- Añadir pruebas automatizadas: miembro inactivo, usuario externo, employee sin permiso, employee con permiso, admin, master, owner_id manipulado, catálogo público y acceso a Storage.
+- Añadir pruebas automatizadas: miembro inactivo, usuario externo, employee sin permiso, employee con permiso, admin, master, tenant manipulado, catálogo público y acceso a Storage.
+- Sustituir el limitador de intentos en memoria de `aj-auth` por un limitador persistente y atómico (la variable `Map` no protege entre instancias/reinicios de Edge Functions).
+- Verificar la política Storage corregida en staging con rutas históricas reales de imágenes antes de producción.
 - Confirmar que el flujo MFA exige AAL2 antes de cargar datos privados.
 - [x] Preparar una migración de Storage que elimina políticas previas específicas del bucket y exige membresía activa con `products.manage` u `offers.manage` para escribir; las imágenes siguen siendo públicas para lectura.
 - Aplicar y probar la migración de Storage en staging antes de producción; comprobar que usuarios sin permiso no puedan subir, reemplazar ni borrar imágenes.
