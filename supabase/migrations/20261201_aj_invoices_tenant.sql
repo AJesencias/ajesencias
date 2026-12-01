@@ -4,7 +4,7 @@
 
 create table if not exists public.aj_invoices (
   id uuid primary key default gen_random_uuid(),
-  tenant_owner_id uuid not null,
+  tenant_owner_id uuid not null references auth.users(id) on delete restrict,
   created_by uuid not null references auth.users(id) on delete restrict,
   invoice_number bigint generated always as identity,
   document_type text not null default 'internal_invoice'
