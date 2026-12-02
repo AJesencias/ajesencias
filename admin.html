@@ -3886,7 +3886,7 @@
         let ajCloudLastBackupAt = 0;
 
         async function ajCloudRecordActivity(action, entityType, entityId, details = {}) {
-            if (!ajSupabase || !ajCloudUser) return;
+            if (!ajHasAdminAccess()) return;
             const { error } = await ajSupabase.from('aj_activity_log').insert({
                 owner_id: ajCloudUser.id, action, entity_type: entityType,
                 entity_id: entityId || null, details
@@ -3895,7 +3895,7 @@
         }
 
         async function ajCloudRefreshBackupClock() {
-            if (!ajSupabase || !ajCloudUser) return;
+            if (!ajHasAdminAccess()) return;
             const { data, error } = await ajSupabase.from('aj_business_backups')
                 .select('created_at').eq('owner_id', ajCloudUser.id)
                 .order('created_at', { ascending: false }).limit(1);
@@ -3903,7 +3903,7 @@
         }
 
         async function ajCloudCreateBackup(label = 'Respaldo automático') {
-            if (!ajSupabase || !ajCloudUser) throw new Error('Inicia sesión en AJ Esencias Cloud.');
+            if (!ajRequireAdmin()) throw new Error('Acceso administrativo con MFA requerido.');
             const { error } = await ajSupabase.from('aj_business_backups').insert({
                 owner_id: ajCloudUser.id, payload: ajCloudSnapshot(), label
             });
@@ -3922,7 +3922,7 @@
 
         async function ajCloudShowBackups() {
             const panel = document.getElementById('cloudBackupsPanel');
-            if (!panel || !ajCloudUser) return;
+            if (!ajHasAdminAccess() || !panel) return;
             panel.classList.remove('hidden');
             panel.innerHTML = '<p>Cargando respaldos…</p>';
             const { data, error } = await ajSupabase.from('aj_business_backups')
@@ -3935,6 +3935,7 @@
         }
 
         async function ajCloudRestoreBackup(backupId) {
+            if (!ajRequireAdmin()) return;
             if (!confirm('Esto reemplazará los datos actuales por el respaldo seleccionado. ¿Deseas continuar?')) return;
             const { data, error } = await ajSupabase.from('aj_business_backups').select('payload')
                 .eq('owner_id', ajCloudUser.id).eq('id', backupId).single();
@@ -3948,7 +3949,7 @@
 
         async function ajCloudShowActivity() {
             const panel = document.getElementById('cloudActivityPanel');
-            if (!panel || !ajCloudUser) return;
+            if (!ajHasAdminAccess() || !panel) return;
             panel.classList.remove('hidden');
             panel.innerHTML = '<p>Cargando actividad…</p>';
             const { data, error } = await ajSupabase.from('aj_activity_log').select('action,entity_type,entity_id,details,created_at')
@@ -3960,7 +3961,7 @@
         }
 
         async function ajCloudArchiveProductImage(product, imageUrl, action) {
-            if (!ajSupabase || !ajCloudUser || !imageUrl) return;
+            if (!ajHasAdminAccess() || !imageUrl) return;
             const { error } = await ajSupabase.from('aj_product_image_history').insert({
                 owner_id: ajCloudUser.id, product_id: String(product.id),
                 product_name: product.name, image_url: imageUrl, action
@@ -3971,7 +3972,8 @@
         async function loadProductImageHistory() {
             const panel = document.getElementById('productImageHistory');
             const productId = document.getElementById('editImageProdId').value;
-            if (!panel || !ajCloudUser) return alert('Inicia sesión en AJ Esencias Cloud para consultar el historial.');
+            if (!ajRequireAdmin()) return;
+            if (!panel) return;
             panel.classList.remove('hidden');
             panel.innerHTML = '<p>Cargando historial…</p>';
             const { data, error } = await ajSupabase.from('aj_product_image_history').select('id,image_url,action,created_at')
@@ -3982,6 +3984,7 @@
         }
 
         async function restoreProductImageHistory(historyId) {
+            if (!ajRequireAdmin()) return;
             const productId = document.getElementById('editImageProdId').value;
             const product = products.find(p => String(p.id) === String(productId));
             if (!product || !confirm('¿Recuperar esta fotografía para ' + product.name + '?')) return;
@@ -4009,7 +4012,7 @@
         let ajCloudWriteQueued = false;
 
         async function ajCloudWrite(showAlert = false) {
-            if (!ajCloudUser || !ajSupabase || ajCloudApplyingRemote) return false;
+            if (!ajHasAdminAccess() || !ajSupabase || ajCloudApplyingRemote) return false;
             if (ajCloudWriteInProgress) { ajCloudWriteQueued = true; return false; }
             ajCloudWriteInProgress = true;
             const stamp = new Date().toISOString();
@@ -4043,12 +4046,12 @@
             ajCloudSyncTimer = setTimeout(() => ajCloudWrite(false), 1000);
         }
         async function ajCloudSave() {
-            if (!ajCloudUser) return alert('Inicia sesión primero.');
+            if (!ajRequireAdmin()) return;
             clearTimeout(ajCloudSyncTimer);
             await ajCloudWrite(true);
         }
         async function ajCloudLoad() {
-            if (!ajCloudUser) return alert('Inicia sesión primero.');
+            if (!ajRequireAdmin()) return;
             if (!confirm('Esto reemplazará los datos actuales de este navegador por el respaldo de la nube. Descarga antes un respaldo local. ¿Continuar?')) return;
             const { data, error } = await ajSupabase.from('aj_business_data').select('payload,updated_at').eq('owner_id', ajCloudUser.id).maybeSingle();
             if (error) return ajCloudSetStatus('No se pudo cargar: ' + error.message, true);
@@ -4057,7 +4060,7 @@
             alert('Datos cargados correctamente.');
         }
         async function ajCloudSubscribe() {
-            if (!ajSupabase || !ajCloudUser) return;
+            if (!ajHasAdminAccess() || !ajSupabase) return;
             if (ajCloudChannel) await ajSupabase.removeChannel(ajCloudChannel);
             ajCloudChannel = ajSupabase.channel('aj-business-live-' + ajCloudUser.id)
                 .on('postgres_changes', { event: '*', schema: 'public', table: 'aj_business_data', filter: 'owner_id=eq.' + ajCloudUser.id }, payload => {
