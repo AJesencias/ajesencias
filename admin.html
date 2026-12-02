@@ -1300,11 +1300,11 @@
                     <div id="cloudAuthFields" class="grid gap-3">
                         <p class="text-sm text-bistre/70">Acceso habitual: llave de acceso (Face ID) y Google Authenticator.</p>
                         <div class="rounded-xl border border-gold-500/30 bg-white p-3 space-y-2">
-                          <p class="text-xs font-bold text-gold-700">Primer acceso de Jeremy · configuración inicial</p>
-                          <label class="block text-xs font-semibold">Correo electrónico<input id="ajBootstrapEmail" type="email" value="mejiajeremy2820@gmail.com" readonly autocomplete="username" class="mt-1 w-full rounded-lg border p-3 bg-beige-50 text-sm"></label>
-                          <label class="block text-xs font-semibold">Contraseña de su cuenta<input id="ajBootstrapPassword" type="password" autocomplete="current-password" placeholder="Contraseña de Supabase" class="mt-1 w-full rounded-lg border p-3 text-sm"></label>
-                          <button id="ajBootstrapSignIn" type="button" onclick="ajCloudBootstrapSignIn()" class="w-full px-4 py-3 rounded-lg border border-gold-500 text-bistre text-sm font-bold">Acceso inicial seguro</button>
-                          <p class="text-[11px] text-bistre/55">Disponible únicamente para la cuenta autorizada de Jeremy. Después de registrar su Passkey retiraremos este acceso inicial.</p>
+                          <p class="text-xs font-bold text-gold-700">Acceso de administrador</p>
+                          <label class="block text-xs font-semibold">Correo electrónico<input id="ajBootstrapEmail" type="email" required autocomplete="username" placeholder="Introduce tu correo electrónico" class="mt-1 w-full rounded-lg border p-3 text-sm"></label>
+                          <label class="block text-xs font-semibold">Contraseña<input id="ajBootstrapPassword" type="password" required autocomplete="current-password" placeholder="Contraseña de tu cuenta" class="mt-1 w-full rounded-lg border p-3 text-sm"></label>
+                          <button id="ajBootstrapSignIn" type="button" onclick="ajCloudBootstrapSignIn()" class="w-full px-4 py-3 rounded-lg border border-gold-500 text-bistre text-sm font-bold">Iniciar sesión</button>
+                          <p class="text-[11px] text-bistre/55">Introduce el correo y la contraseña de tu cuenta administradora autorizada. Se mantiene la verificación en dos pasos.</p>
                         </div>
                     </div>
                     <div id="ajPasswordRecoveryPanel" class="hidden rounded-xl border border-gold-500/40 bg-white p-4 space-y-3" role="region" aria-live="polite">
@@ -3503,19 +3503,19 @@
             const email = (document.getElementById('ajBootstrapEmail')?.value || '').trim().toLowerCase();
             const password = document.getElementById('ajBootstrapPassword')?.value || '';
             const button = document.getElementById('ajBootstrapSignIn');
-            if (email !== 'mejiajeremy2820@gmail.com') return ajCloudSetStatus('Este acceso inicial no está habilitado para esa cuenta.', true);
-            if (!password) return ajCloudSetStatus('Introduce la contraseña de la cuenta de Jeremy.', true);
+            if (!AJ_ADMIN_EMAILS.has(email)) return ajCloudSetStatus('Este correo no está autorizado para administrar AJ Esencias.', true);
+            if (!password) return ajCloudSetStatus('Introduce la contraseña de tu cuenta.', true);
             if (!ajSupabase) return ajCloudSetStatus('El servicio de autenticación todavía no está listo. Recarga la página.', true);
             button.disabled = true;
             try {
                 const { data, error } = await ajSupabase.auth.signInWithPassword({ email, password });
                 if (error) throw error;
-                if (!ajCloudIsAllowedUser(data.user) || String(data.user?.email || '').trim().toLowerCase() !== 'mejiajeremy2820@gmail.com') {
+                if (!ajCloudIsAllowedUser(data.user)) {
                     await ajSupabase.auth.signOut();
-                    throw new Error('La cuenta no está autorizada para este acceso inicial.');
+                    throw new Error('La cuenta no está autorizada para administrar AJ Esencias.');
                 }
                 document.getElementById('ajBootstrapPassword').value = '';
-                ajCloudSetStatus('Cuenta verificada. Completa Google Authenticator y registra tu Face ID.');
+                ajCloudSetStatus('Cuenta verificada. Completa la verificación de Google Authenticator para continuar.');
             } catch (error) {
                 ajCloudSetStatus('No se pudo completar el acceso inicial: ' + (error?.message || 'verifica tus credenciales.'), true);
             } finally {
