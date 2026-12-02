@@ -2179,10 +2179,8 @@
         }
 
         function openPinModal() {
-            document.getElementById('txtPinInput').value = '';
-            document.getElementById('pinErrorMsg').classList.add('hidden');
-            document.getElementById('pinModal').classList.remove('hidden');
-            setTimeout(() => document.getElementById('txtPinInput').focus(), 100);
+            // Compatibilidad con botones antiguos: ya no existe acceso por PIN local.
+            openPrivateArea();
         }
 
         function closePinModal() {
@@ -2212,10 +2210,14 @@
             const lockIcon = document.getElementById('pinLockIcon');
             const lockText = document.getElementById('pinLockText');
 
-            if (isAdminUnlocked) {
+            if (ajHasAdminAccess()) {
                 statusBtn.classList.add('bg-gold-100', 'border-gold-500');
-                lockIcon.className = "fas fa-lock-open text-green-700";
-                lockText.innerText = "Sesión local abierta";
+                lockIcon.className = "fas fa-shield-halved text-green-700";
+                lockText.innerText = "Sesión verificada";
+            } else {
+                statusBtn.classList.remove('bg-gold-100', 'border-gold-500');
+                lockIcon.className = "fas fa-lock text-gold-600";
+                lockText.innerText = "Sección protegida";
             }
         }
 
