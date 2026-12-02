@@ -1935,7 +1935,8 @@
             box.innerHTML=images.map((url,i)=>`<div class="relative"><img src="${safeText(url)}" alt="Oferta ${i+1}" class="w-full h-24 rounded-lg object-cover border"><button type="button" onclick="removeAjCampaignImage('${k}',${i})" class="absolute top-1 right-1 rounded-full bg-white px-2 py-1 text-xs font-bold shadow" aria-label="Quitar foto">×</button></div>`).join('')||'<p class="col-span-full text-xs text-gray-500">Aún no hay fotografías cargadas para esta campaña.</p>';
         }
         async function uploadAjCampaignImages(){
-            if(!ajCloudUser||!ajSupabase)return alert('Inicia sesión en el área privada para subir fotografías.');
+            if(!ajRequireAdmin())return;
+            if(!ajSupabase)return;
             const input=document.getElementById('ajCampaignImageFiles'),files=Array.from(input?.files||[]);
             if(!files.length)return alert('Selecciona al menos una fotografía.');
             if(files.some(f=>!f.type.startsWith('image/')||f.size>5*1024*1024))return alert('Solo se permiten imágenes de 5 MB o menos cada una.');
@@ -3416,7 +3417,7 @@
             return false;
         }
         async function ajCloudRegisterPasskey() {
-            if (!ajCloudIsAllowedUser(ajCloudUser)) return ajCloudSetStatus('Esta cuenta no está autorizada para administrar AJ Esencias.', true);
+            if (!ajRequireAdmin()) return;
             try {
                 const { data, error } = await ajSupabase.auth.registerPasskey();
                 if (error) throw error;
