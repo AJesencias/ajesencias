@@ -1300,11 +1300,11 @@
                     <div id="cloudAuthFields" class="grid gap-3">
                         <p class="text-sm text-bistre/70">Acceso habitual: llave de acceso (Face ID) y Google Authenticator.</p>
                         <div class="rounded-xl border border-gold-500/30 bg-white p-3 space-y-2">
-                          <p class="text-xs font-bold text-gold-700">Primer acceso de Jeremy · configuración inicial</p>
-                          <label class="block text-xs font-semibold">Correo electrónico<input id="ajBootstrapEmail" type="email" value="mejiajeremy2820@gmail.com" readonly autocomplete="username" class="mt-1 w-full rounded-lg border p-3 bg-beige-50 text-sm"></label>
+                          <p class="text-xs font-bold text-gold-700">Primer acceso administrativo · configuración inicial</p>
+                          <label class="block text-xs font-semibold">Correo electrónico<input id="ajBootstrapEmail" type="email" autocomplete="username" placeholder="Escribe tu correo autorizado" class="mt-1 w-full rounded-lg border p-3 text-sm"></label>
                           <label class="block text-xs font-semibold">Contraseña de su cuenta<input id="ajBootstrapPassword" type="password" autocomplete="current-password" placeholder="Contraseña de Supabase" class="mt-1 w-full rounded-lg border p-3 text-sm"></label>
                           <button id="ajBootstrapSignIn" type="button" onclick="ajCloudBootstrapSignIn()" class="w-full px-4 py-3 rounded-lg border border-gold-500 text-bistre text-sm font-bold">Acceso inicial seguro</button>
-                          <p class="text-[11px] text-bistre/55">Disponible únicamente para la cuenta autorizada de Jeremy. Después de registrar su Passkey retiraremos este acceso inicial.</p>
+                          <p class="text-[11px] text-bistre/55">Disponible únicamente para los correos administrativos autorizados. Después de registrar la llave de acceso, utiliza el método habitual.</p>
                         </div>
                     </div>
                     <div id="ajPasswordRecoveryPanel" class="hidden rounded-xl border border-gold-500/40 bg-white p-4 space-y-3" role="region" aria-live="polite">
@@ -1733,9 +1733,7 @@
         // Default Fixed Phone for AJ Esencias
         const AJ_FIXED_WHATSAPP = "18096978498";
 
-        // Required Security PIN Code
-        // PIN local heredado: solo oculta la interfaz; no protege datos sensibles.
-        const REQUIRED_PIN = "1221";
+        // La administración ya no utiliza PIN local. El acceso depende de Supabase Auth + MFA.
 
         // Application State & Storage Keys
         let products = [];
@@ -1937,7 +1935,8 @@
             box.innerHTML=images.map((url,i)=>`<div class="relative"><img src="${safeText(url)}" alt="Oferta ${i+1}" class="w-full h-24 rounded-lg object-cover border"><button type="button" onclick="removeAjCampaignImage('${k}',${i})" class="absolute top-1 right-1 rounded-full bg-white px-2 py-1 text-xs font-bold shadow" aria-label="Quitar foto">×</button></div>`).join('')||'<p class="col-span-full text-xs text-gray-500">Aún no hay fotografías cargadas para esta campaña.</p>';
         }
         async function uploadAjCampaignImages(){
-            if(!ajCloudUser||!ajSupabase)return alert('Inicia sesión en el área privada para subir fotografías.');
+            if(!ajRequireAdmin())return;
+            if(!ajSupabase)return;
             const input=document.getElementById('ajCampaignImageFiles'),files=Array.from(input?.files||[]);
             if(!files.length)return alert('Selecciona al menos una fotografía.');
             if(files.some(f=>!f.type.startsWith('image/')||f.size>5*1024*1024))return alert('Solo se permiten imágenes de 5 MB o menos cada una.');
@@ -2005,8 +2004,11 @@
         }
 
         function saveData() {
-            // La parte pública no puede persistir ni leer información administrativa.
-            if (!ajCloudUser) return true;
+            // No persistir información administrativa sin sesión autorizada y MFA verificado.
+            if (!ajHasAdminAccess()) {
+                ajCloudSetStatus('Acceso administrativo requerido. Inicia sesión y verifica el segundo factor.', true);
+                return false;
+            }
             try {
                 localStorage.setItem('aj_products', JSON.stringify(products));
                 localStorage.setItem('aj_credit', JSON.stringify(creditClients));
@@ -2177,10 +2179,8 @@
         }
 
         function openPinModal() {
-            document.getElementById('txtPinInput').value = '';
-            document.getElementById('pinErrorMsg').classList.add('hidden');
-            document.getElementById('pinModal').classList.remove('hidden');
-            setTimeout(() => document.getElementById('txtPinInput').focus(), 100);
+            // Compatibilidad con botones antiguos: ya no existe acceso por PIN local.
+            openPrivateArea();
         }
 
         function closePinModal() {
@@ -2189,20 +2189,19 @@
         }
 
         function verifyPinCode() {
-            const enteredPin = document.getElementById('txtPinInput').value.trim();
-            
-            // Checking exact security code 1221
-            if (enteredPin === REQUIRED_PIN) {
-                isAdminUnlocked = true;
+            if (!ajHasAdminAccess()) {
+                ajCloudSetStatus('Inicia sesión con una cuenta autorizada y completa la verificación en dos pasos.', true);
                 closePinModal();
-                updatePinUIStatus();
-                
-                if (activeTabToPending) {
-                    switchTab(activeTabToPending);
-                    activeTabToPending = null;
-                }
-            } else {
-                document.getElementById('pinErrorMsg').classList.remove('hidden');
+                openPrivateArea();
+                return;
+            }
+            isAdminUnlocked = true;
+            closePinModal();
+            updatePinUIStatus();
+            if (activeTabToPending) {
+                const pendingTab = activeTabToPending;
+                activeTabToPending = null;
+                switchTab(pendingTab);
             }
         }
 
@@ -2211,10 +2210,14 @@
             const lockIcon = document.getElementById('pinLockIcon');
             const lockText = document.getElementById('pinLockText');
 
-            if (isAdminUnlocked) {
+            if (ajHasAdminAccess()) {
                 statusBtn.classList.add('bg-gold-100', 'border-gold-500');
-                lockIcon.className = "fas fa-lock-open text-green-700";
-                lockText.innerText = "Sesión local abierta";
+                lockIcon.className = "fas fa-shield-halved text-green-700";
+                lockText.innerText = "Sesión verificada";
+            } else {
+                statusBtn.classList.remove('bg-gold-100', 'border-gold-500');
+                lockIcon.className = "fas fa-lock text-gold-600";
+                lockText.innerText = "Sección protegida";
             }
         }
 
@@ -2229,7 +2232,7 @@
 
         function switchTab(tabId) {
             const protectedTabs = ['credit','appointments','inventory','business','prices','marketing','accounting','payroll'];
-            if (protectedTabs.includes(tabId) && !ajCloudUser) {
+            if (protectedTabs.includes(tabId) && !ajHasAdminAccess()) {
                 if (tabId !== 'business') activeTabToPending = tabId;
                 tabId = 'business';
             }
@@ -3080,6 +3083,7 @@
         }
 
         function updateProductPrice(id, newPrice) {
+            if (!ajRequireAdmin()) return;
             const prod = products.find(p => p.id === id);
             if (prod) {
                 prod.price = parseFloat(newPrice) || 0;
@@ -3090,6 +3094,7 @@
         }
 
         function deleteProduct(id) {
+            if (!ajRequireAdmin()) return;
             if (confirm("¿Estás segura de eliminar este producto del catálogo?")) {
                 products = products.filter(p => p.id !== id);
                 saveData();
@@ -3100,6 +3105,7 @@
         }
 
         function openAddProductModal() {
+            if (!ajRequireAdmin()) return;
             document.getElementById('addProductModal').classList.remove('hidden');
         }
 
@@ -3109,6 +3115,7 @@
 
         async function saveNewProduct(e) {
             e.preventDefault();
+            if (!ajRequireAdmin()) return;
             const name = document.getElementById('newProdName').value.trim();
             const category = document.getElementById('newProdCategory').value;
             const price = parseFloat(document.getElementById('newProdPrice').value) || 0;
@@ -3137,6 +3144,7 @@
 
         /* --- Image Edit Modal Handlers --- */
         function openEditImageModal(prodId) {
+            if (!ajRequireAdmin()) return;
             const prod = products.find(p => p.id === prodId);
             if (!prod) return;
 
@@ -3247,7 +3255,7 @@
             });
         }
         async function ajUploadProductImage(file, productId) {
-            if (!ajSupabase || !ajCloudUser) throw new Error('Inicia sesión en AJ Esencias Cloud para subir imágenes sincronizadas.');
+            if (!ajRequireAdmin()) throw new Error('Acceso administrativo requerido para subir imágenes.');
             if (!file || !file.type.startsWith('image/')) throw new Error('Selecciona un archivo de imagen válido.');
             if (file.size > 5 * 1024 * 1024) throw new Error('La imagen debe pesar 5 MB o menos.');
             const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
@@ -3274,6 +3282,7 @@
             ]);
         }
         async function saveProductImage() {
+            if (!ajRequireAdmin()) return;
             if (ajImageSaveInProgress) return;
             const prodId = Number(document.getElementById('editImageProdId').value);
             const prod = products.find(p => Number(p.id) === prodId);
@@ -3401,8 +3410,16 @@
         function ajCloudIsAllowedUser(user) {
             return !!user && AJ_ADMIN_EMAILS.has(String(user.email || '').trim().toLowerCase());
         }
+        function ajHasAdminAccess() {
+            return !!(ajSupabase && ajCloudUser && ajMfaVerified && ajCloudIsAllowedUser(ajCloudUser));
+        }
+        function ajRequireAdmin() {
+            if (ajHasAdminAccess()) return true;
+            ajCloudSetStatus('Operación bloqueada. Inicia sesión con una cuenta autorizada y completa Google Authenticator.', true);
+            return false;
+        }
         async function ajCloudRegisterPasskey() {
-            if (!ajCloudIsAllowedUser(ajCloudUser)) return ajCloudSetStatus('Esta cuenta no está autorizada para administrar AJ Esencias.', true);
+            if (!ajRequireAdmin()) return;
             try {
                 const { data, error } = await ajSupabase.auth.registerPasskey();
                 if (error) throw error;
@@ -3503,14 +3520,14 @@
             const email = (document.getElementById('ajBootstrapEmail')?.value || '').trim().toLowerCase();
             const password = document.getElementById('ajBootstrapPassword')?.value || '';
             const button = document.getElementById('ajBootstrapSignIn');
-            if (email !== 'mejiajeremy2820@gmail.com') return ajCloudSetStatus('Este acceso inicial no está habilitado para esa cuenta.', true);
-            if (!password) return ajCloudSetStatus('Introduce la contraseña de la cuenta de Jeremy.', true);
+            if (!AJ_ADMIN_EMAILS.has(email)) return ajCloudSetStatus('Este correo no está autorizado para administrar AJ Esencias.', true);
+            if (!password) return ajCloudSetStatus('Introduce la contraseña de tu cuenta.', true);
             if (!ajSupabase) return ajCloudSetStatus('El servicio de autenticación todavía no está listo. Recarga la página.', true);
             button.disabled = true;
             try {
                 const { data, error } = await ajSupabase.auth.signInWithPassword({ email, password });
                 if (error) throw error;
-                if (!ajCloudIsAllowedUser(data.user) || String(data.user?.email || '').trim().toLowerCase() !== 'mejiajeremy2820@gmail.com') {
+                if (!ajCloudIsAllowedUser(data.user)) {
                     await ajSupabase.auth.signOut();
                     throw new Error('La cuenta no está autorizada para este acceso inicial.');
                 }
@@ -3601,7 +3618,7 @@
             calculateTotal();
         }
         async function ajPublishPublicCatalog() {
-            if (!ajSupabase || !ajCloudUser || !ajCloudIsAllowedUser(ajCloudUser)) return false;
+            if (!ajHasAdminAccess()) return false;
             const safeRows = products.map(ajSanitizePublicProduct).filter(p => p.id && p.name).map(p => ({
                 product_id: p.id, owner_id: ajCloudUser.id, category: p.category,
                 name: p.name, price: p.price, image_url: p.image, image_gallery: p.images || [], image_rotation: p.imageRotation || 0, is_active: true,
@@ -3630,8 +3647,10 @@
         }
 
         function ajCloudRefreshUI(user) {
-            ajCloudUser = user || null;
-            const logged = !!ajCloudUser;
+            const candidate = user || null;
+            const logged = !!(candidate && ajMfaVerified && ajCloudIsAllowedUser(candidate));
+            ajCloudUser = logged ? candidate : null;
+            if (!logged) ajMfaVerified = false;
             if (logged) { if (!ajLastActivityAt) ajLastActivityAt = Date.now(); ajScheduleIdleLock(); }
             else {
                 ajStopIdleLock();
@@ -3870,7 +3889,7 @@
         let ajCloudLastBackupAt = 0;
 
         async function ajCloudRecordActivity(action, entityType, entityId, details = {}) {
-            if (!ajSupabase || !ajCloudUser) return;
+            if (!ajHasAdminAccess()) return;
             const { error } = await ajSupabase.from('aj_activity_log').insert({
                 owner_id: ajCloudUser.id, action, entity_type: entityType,
                 entity_id: entityId || null, details
@@ -3879,7 +3898,7 @@
         }
 
         async function ajCloudRefreshBackupClock() {
-            if (!ajSupabase || !ajCloudUser) return;
+            if (!ajHasAdminAccess()) return;
             const { data, error } = await ajSupabase.from('aj_business_backups')
                 .select('created_at').eq('owner_id', ajCloudUser.id)
                 .order('created_at', { ascending: false }).limit(1);
@@ -3887,7 +3906,7 @@
         }
 
         async function ajCloudCreateBackup(label = 'Respaldo automático') {
-            if (!ajSupabase || !ajCloudUser) throw new Error('Inicia sesión en AJ Esencias Cloud.');
+            if (!ajRequireAdmin()) throw new Error('Acceso administrativo con MFA requerido.');
             const { error } = await ajSupabase.from('aj_business_backups').insert({
                 owner_id: ajCloudUser.id, payload: ajCloudSnapshot(), label
             });
@@ -3906,7 +3925,7 @@
 
         async function ajCloudShowBackups() {
             const panel = document.getElementById('cloudBackupsPanel');
-            if (!panel || !ajCloudUser) return;
+            if (!ajHasAdminAccess() || !panel) return;
             panel.classList.remove('hidden');
             panel.innerHTML = '<p>Cargando respaldos…</p>';
             const { data, error } = await ajSupabase.from('aj_business_backups')
@@ -3919,6 +3938,7 @@
         }
 
         async function ajCloudRestoreBackup(backupId) {
+            if (!ajRequireAdmin()) return;
             if (!confirm('Esto reemplazará los datos actuales por el respaldo seleccionado. ¿Deseas continuar?')) return;
             const { data, error } = await ajSupabase.from('aj_business_backups').select('payload')
                 .eq('owner_id', ajCloudUser.id).eq('id', backupId).single();
@@ -3932,7 +3952,7 @@
 
         async function ajCloudShowActivity() {
             const panel = document.getElementById('cloudActivityPanel');
-            if (!panel || !ajCloudUser) return;
+            if (!ajHasAdminAccess() || !panel) return;
             panel.classList.remove('hidden');
             panel.innerHTML = '<p>Cargando actividad…</p>';
             const { data, error } = await ajSupabase.from('aj_activity_log').select('action,entity_type,entity_id,details,created_at')
@@ -3944,7 +3964,7 @@
         }
 
         async function ajCloudArchiveProductImage(product, imageUrl, action) {
-            if (!ajSupabase || !ajCloudUser || !imageUrl) return;
+            if (!ajHasAdminAccess() || !imageUrl) return;
             const { error } = await ajSupabase.from('aj_product_image_history').insert({
                 owner_id: ajCloudUser.id, product_id: String(product.id),
                 product_name: product.name, image_url: imageUrl, action
@@ -3955,7 +3975,8 @@
         async function loadProductImageHistory() {
             const panel = document.getElementById('productImageHistory');
             const productId = document.getElementById('editImageProdId').value;
-            if (!panel || !ajCloudUser) return alert('Inicia sesión en AJ Esencias Cloud para consultar el historial.');
+            if (!ajRequireAdmin()) return;
+            if (!panel) return;
             panel.classList.remove('hidden');
             panel.innerHTML = '<p>Cargando historial…</p>';
             const { data, error } = await ajSupabase.from('aj_product_image_history').select('id,image_url,action,created_at')
@@ -3966,6 +3987,7 @@
         }
 
         async function restoreProductImageHistory(historyId) {
+            if (!ajRequireAdmin()) return;
             const productId = document.getElementById('editImageProdId').value;
             const product = products.find(p => String(p.id) === String(productId));
             if (!product || !confirm('¿Recuperar esta fotografía para ' + product.name + '?')) return;
@@ -3993,7 +4015,7 @@
         let ajCloudWriteQueued = false;
 
         async function ajCloudWrite(showAlert = false) {
-            if (!ajCloudUser || !ajSupabase || ajCloudApplyingRemote) return false;
+            if (!ajHasAdminAccess() || !ajSupabase || ajCloudApplyingRemote) return false;
             if (ajCloudWriteInProgress) { ajCloudWriteQueued = true; return false; }
             ajCloudWriteInProgress = true;
             const stamp = new Date().toISOString();
@@ -4027,12 +4049,12 @@
             ajCloudSyncTimer = setTimeout(() => ajCloudWrite(false), 1000);
         }
         async function ajCloudSave() {
-            if (!ajCloudUser) return alert('Inicia sesión primero.');
+            if (!ajRequireAdmin()) return;
             clearTimeout(ajCloudSyncTimer);
             await ajCloudWrite(true);
         }
         async function ajCloudLoad() {
-            if (!ajCloudUser) return alert('Inicia sesión primero.');
+            if (!ajRequireAdmin()) return;
             if (!confirm('Esto reemplazará los datos actuales de este navegador por el respaldo de la nube. Descarga antes un respaldo local. ¿Continuar?')) return;
             const { data, error } = await ajSupabase.from('aj_business_data').select('payload,updated_at').eq('owner_id', ajCloudUser.id).maybeSingle();
             if (error) return ajCloudSetStatus('No se pudo cargar: ' + error.message, true);
@@ -4041,7 +4063,7 @@
             alert('Datos cargados correctamente.');
         }
         async function ajCloudSubscribe() {
-            if (!ajSupabase || !ajCloudUser) return;
+            if (!ajHasAdminAccess() || !ajSupabase) return;
             if (ajCloudChannel) await ajSupabase.removeChannel(ajCloudChannel);
             ajCloudChannel = ajSupabase.channel('aj-business-live-' + ajCloudUser.id)
                 .on('postgres_changes', { event: '*', schema: 'public', table: 'aj_business_data', filter: 'owner_id=eq.' + ajCloudUser.id }, payload => {

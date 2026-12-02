@@ -35,7 +35,20 @@ La clave pública/publishable puede utilizarse en el navegador únicamente porqu
 4. El sitio ya no carga los registros privados desde localStorage cuando un visitante no ha iniciado sesión; al cerrar sesión o bloquearse, elimina las copias locales privadas y vuelve a mostrar únicamente el catálogo público.
 5. La primera publicación del catálogo ocurre cuando la cuenta administrativa autorizada inicia sesión y existe un respaldo privado cargado. Si aún no se ejecutó esta migración, el catálogo remoto no podrá consultarse ni publicarse.
 
-## 6. Migración de datos
+## 6. Endurecimiento final de seguridad (obligatorio)
+Después de registrar Google Authenticator en las dos cuentas administrativas, ejecutar en este orden:
+
+1. `supabase/migrations/20261129_aj_admin_allowlist_aal2_hardening.sql`.
+2. `supabase/migrations/20261129_aj_require_mfa_aal2.sql`.
+3. `supabase/migrations/20261202_aj_storage_aal2_policy_cleanup.sql`.
+
+La tercera migración elimina las políticas antiguas de carga, edición y eliminación de imágenes que no exigían MFA, y vuelve a crear políticas que requieren cuenta autorizada, carpeta propia y JWT AAL2. Conserva la lectura pública de las fotos del catálogo.
+
+Después, ejecutar `supabase/security_audit_read_only.sql` y revisar todas las políticas de `storage.objects`. Las políticas PERMISSIVE se combinan con OR: si queda otra política de INSERT, UPDATE o DELETE que permita escribir en `aj-product-images` sin allowlist y AAL2, debe corregirse antes de publicar. No elimines políticas que pertenezcan a otros buckets.
+
+La migración SQL no se ejecuta desde GitHub ni desde el navegador: debe ejecutarse manualmente en SQL Editor del proyecto Supabase correcto. No la ejecutes hasta confirmar que ambas cuentas administradoras completaron MFA, para evitar bloquear el acceso administrativo.
+
+## 7. Migración de datos
 Antes de activar la nube:
 1. Abrir Gestión Comercial en el sitio que contiene los datos actuales.
 2. Pulsar **Respaldar datos** y guardar el archivo JSON en un lugar privado.
